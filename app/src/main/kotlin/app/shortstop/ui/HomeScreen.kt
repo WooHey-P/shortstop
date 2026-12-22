@@ -150,7 +150,7 @@ private fun Countdown(remainingMs: Long) {
             heading()
         },
     ) {
-        Words("%d:%02d".format(seconds / 60, seconds % 60), Type.number)
+        BigNumber("%d:%02d".format(seconds / 60, seconds % 60))
         Words(stringResource(R.string.home_state_open), Type.title)
     }
     Spacer(Modifier.height(12.dp))

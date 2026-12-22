@@ -22,7 +22,7 @@ class GuardServiceTest {
     private val automation = InstrumentationRegistry.getInstrumentation()
         .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
     private val store get() = appContext.store
-    private var servicesBefore = "null"
+    private var servicesBefore: String? = null
 
     @Before
     fun setUp() {
@@ -39,8 +39,9 @@ class GuardServiceTest {
 
     @After
     fun tearDown() {
+        // 건너뛴 테스트에도 불린다. 바꾼 것이 없으면 아무것도 건드리지 않는다.
+        val servicesBefore = servicesBefore ?: return
         shell("am force-stop $INSTAGRAM")
-        // 준비 단계에서 건너뛰었으면 바꾼 것이 없다.
         if (servicesBefore == "null" || servicesBefore.isEmpty()) {
             shell("settings delete secure enabled_accessibility_services")
         } else {
@@ -54,6 +55,17 @@ class GuardServiceTest {
         tap("clips_tab")
         waitUntil("피드") { isOn("open_feed_reel") }
         waitUntil("성공 기록") { store.saved.value.last?.let { it.target == Target.INSTAGRAM && it.returned } == true }
+    }
+
+    @Test
+    fun 릴스가_첫_화면이어도_앱을_닫지_않는다() {
+        repeat(2) {
+            shell("am force-stop $INSTAGRAM")
+            launch("--es start clips --ez hideSelected true")
+            waitUntil("피드") { isOn("open_feed_reel") }
+            SystemClock.sleep(SETTLED)
+            assertTrue(isOn("open_feed_reel"))
+        }
     }
 
     @Test

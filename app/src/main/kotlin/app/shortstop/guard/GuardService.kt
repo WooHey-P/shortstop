@@ -106,16 +106,17 @@ class GuardService : AccessibilityService() {
     private fun look() {
         if (!isGuarding()) return
         lastLookAt = SystemClock.uptimeMillis()
-        val seen = readScreen()
+        // 못 읽은 것은 떠난 증거가 아니다. 하던 일이 있으면 조금 뒤에 다시 읽는다.
+        val seen = readScreen() ?: return if (guard.isBusy) recheckWithin(UNREADABLE_RETRY_MS) else Unit
         when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
-            Step.None -> if (guard.isStuck) recheckAfter(STUCK_POLL_MS)
+            Step.None -> if (guard.isBusy || isTargetBesideUs()) recheckWithin(POLL_MS)
 
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
             is Step.Act -> {
                 val done = perform(step.move, seen.look.sighting)
                 log("${step.move} on ${step.target}: $done")
-                if (step.isFirst) curtain.show(step.target, timeUp = isJustExpired(), over = seen.bounds)
+                if (step.isFirst) curtain.show(step.target, timeUp = isJustExpired(), over = seen.bounds, isSplit = isSplit())
                 recheckAfter(Guard.SETTLE_MS + 20)
             }
 
@@ -123,13 +124,13 @@ class GuardService : AccessibilityService() {
                 log("gave up on ${step.target}")
                 curtain.hide()
                 store.recordBlock(step.target, returned = false)
-                recheckAfter(STUCK_POLL_MS)
+                recheckAfter(POLL_MS)
             }
         }
         // 다른 앱의 이벤트는 오지 않으므로 막이 떠 있는 동안은 떠났는지 직접 본다.
         if (curtain.isShown) {
-            if (seen.packageName != null) curtain.keepOnlyOver(seen.packageName)
-            if (!handler.hasCallbacks(recheck)) recheckAfter(Guard.SETTLE_MS)
+            curtain.keepOnlyOver(seen.packageName)
+            recheckWithin(Guard.SETTLE_MS)
         }
     }
 
@@ -138,15 +139,29 @@ class GuardService : AccessibilityService() {
         handler.postDelayed(recheck, delay)
     }
 
-    private class Seen(val look: Look, val bounds: Rect, val packageName: String?)
+    /** 이미 잡힌 재확인을 뒤로 미루지 않는다. 행동 직후에는 이벤트가 계속 온다. */
+    private fun recheckWithin(delay: Long) {
+        if (!handler.hasCallbacks(recheck)) recheckAfter(delay)
+    }
 
-    private fun readScreen(): Seen {
+    private class Seen(val look: Look, val bounds: Rect, val packageName: String)
+
+    private fun readScreen(): Seen? {
         val window = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
-        val root = window?.root
-        val target = Target.of(root?.packageName)?.takeIf { it in store.saved.value.switchedOn }
-        val bounds = Rect().also { window?.getBoundsInScreen(it) }
-        if (root == null || target == null) return Seen(Look(null, null), bounds, root?.packageName?.toString())
-        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox()))), bounds, target.packageName)
+        val root = window?.root ?: return null
+        val name = root.packageName?.toString() ?: return null
+        val bounds = Rect().also(window::getBoundsInScreen)
+        val target = guarded(name) ?: return Seen(Look(null, null, window.id), bounds, name)
+        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox())), window.id), bounds, name)
+    }
+
+    private fun guarded(packageName: CharSequence?) = Target.of(packageName)?.takeIf { it in store.saved.value.switchedOn }
+
+    private fun isSplit() = windows.any { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
+
+    /** 분할 화면에서 초점만 옮겨 오면 이벤트가 없을 수 있다. 옆에 대상 앱이 있는 동안만 가끔 본다. */
+    private fun isTargetBesideUs() = isSplit() && windows.any {
+        it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isFocused && guarded(it.root?.packageName) != null
     }
 
     private fun perform(move: Move, sighting: Sighting?): Boolean = when (move) {
@@ -163,7 +178,8 @@ class GuardService : AccessibilityService() {
     companion object {
         private const val LOOK_EVERY_MS = 150L
         private const val EXPIRY_NOTICE_MS = 2_000L
-        private const val STUCK_POLL_MS = 2_000L
+        private const val POLL_MS = 2_000L
+        private const val UNREADABLE_RETRY_MS = 1_000L
 
         private val connection = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = connection

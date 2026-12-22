@@ -14,8 +14,8 @@ sealed interface Step {
     data class GaveUp(val target: Target) : Step
 }
 
-/** 지금 앞에 있는 것. [target]이 null이면 다른 앱이다. */
-data class Look(val target: Target?, val sighting: Sighting?)
+/** 지금 앞에 있는 것. [target]이 null이면 다른 앱이다. 화면을 읽지 못했으면 만들지 않는다. */
+data class Look(val target: Target?, val sighting: Sighting?, val windowId: Int)
 
 /**
  * 숏폼 화면에서 한 번에 한 걸음씩 돌려보낸다.
@@ -38,17 +38,21 @@ class Guard {
 
     private var state: State = State.Idle
 
-    /** 뒤로 갔더니 앱을 나가 버린 대상. 다음에는 홈 탭을 먼저 누른다. */
-    private val backExits = mutableSetOf<Target>()
+    /**
+     * 숏폼이 아닌 화면을 본 적이 있는 창. 여기서는 뒤로 갈 곳이 있다. 앱을 열자마자 숏폼이면 뒤로 가기가
+     * 앱을 닫으므로 홈 탭을 먼저 누른다.
+     */
+    private val windowsWithWayBack = mutableMapOf<Target, Int>()
 
-    /** 포기한 상태. 사용자가 이 화면을 떠났는지는 이벤트로 알 수 없어 호출하는 쪽이 가끔 다시 봐야 한다. */
-    val isStuck get() = state is State.Stuck
+    /** 돌려보내는 중이거나 포기한 상태. 이벤트가 없어도 호출하는 쪽이 다시 봐야 한다. */
+    val isBusy get() = state != State.Idle
 
     fun reset() {
         state = State.Idle
     }
 
     fun onLook(now: Long, look: Look): Step {
+        if (look.target != null && look.sighting == null) windowsWithWayBack[look.target] = look.windowId
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
         if (look.target != null && state.target != null && look.target != state.target) {
             val ended = finish(look)
@@ -73,7 +77,7 @@ class Guard {
         val last = state
         state = State.Idle
         if (last !is State.Returning) return Step.None
-        if (last.done.last() == Move.BACK && look.target != last.target) backExits += last.target
+        if (last.done.last() == Move.BACK && look.target != last.target) windowsWithWayBack -= last.target
         return Step.Returned(last.target)
     }
 
@@ -82,7 +86,7 @@ class Guard {
     private fun act(now: Long, look: Look, done: List<Move>): Step {
         val target = checkNotNull(look.target)
         val sighting = checkNotNull(look.sighting)
-        val tabFirst = sighting.inShortTab || (done.isEmpty() && backExits.remove(target)) || done.firstOrNull() == Move.HOME_TAB
+        val tabFirst = sighting.inShortTab || (done.isEmpty() && windowsWithWayBack[target] != look.windowId) || done.firstOrNull() == Move.HOME_TAB
         val plan = if (tabFirst) TAB_FIRST else BACK_FIRST
         val move = plan.remaining(done).firstOrNull { it == Move.BACK || sighting.homeTab != null }
         if (move == null) {

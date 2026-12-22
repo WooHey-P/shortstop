@@ -37,11 +37,11 @@ class Curtain(private val service: AccessibilityService) {
     private var shownAt = 0L
     val isShown get() = view != null
 
-    fun show(target: Target, timeUp: Boolean, over: Rect) {
+    fun show(target: Target, timeUp: Boolean, over: Rect, isSplit: Boolean) {
         remove()
         val next = CurtainView(service, target, timeUp, over.height())
         next.setOnClickListener { hide() }
-        runCatching { windowManager.addView(next, layoutParams(next.title, over)) }.onFailure { return }
+        runCatching { windowManager.addView(next, layoutParams(next.title, over, isSplit)) }.onFailure { return }
         view = next
         this.target = target
         shownAt = SystemClock.uptimeMillis()
@@ -78,16 +78,15 @@ class Curtain(private val service: AccessibilityService) {
 
     /**
      * 분할 화면에서 옆 앱까지 가리지 않도록 막는 창만 덮는다. 앱이 열리는 애니메이션 중에는 창 좌표가
-     * 밀려 있으므로, 화면을 거의 다 쓰는 창이면 좌표 대신 화면 전체를 덮는다.
+     * 밀려 있으므로, 분할 화면이 아니고 화면을 거의 다 쓰는 창이면 좌표 대신 화면 전체를 덮는다.
      */
     @SuppressLint("RtlHardcoded") // 창 위치가 절대 좌표라 언어 방향과 상관없다.
-    private fun layoutParams(windowTitle: CharSequence, over: Rect): WindowManager.LayoutParams {
+    private fun layoutParams(windowTitle: CharSequence, over: Rect, isSplit: Boolean): WindowManager.LayoutParams {
         val display = service.resources.displayMetrics
-        val isFullWidth = over.width() > display.widthPixels * 3 / 4
-        val isFullHeight = over.height() > display.heightPixels * 3 / 4
+        val isFull = !isSplit && over.width() > display.widthPixels * 3 / 4 && over.height() > display.heightPixels * 3 / 4
         return WindowManager.LayoutParams(
-            if (isFullWidth) WindowManager.LayoutParams.MATCH_PARENT else over.width(),
-            if (isFullHeight) WindowManager.LayoutParams.MATCH_PARENT else over.height(),
+            if (isFull) WindowManager.LayoutParams.MATCH_PARENT else over.width(),
+            if (isFull) WindowManager.LayoutParams.MATCH_PARENT else over.height(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             // 초점을 가져오지 않아야 뒤로 가기가 원래 앱에 간다.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -97,8 +96,8 @@ class Curtain(private val service: AccessibilityService) {
         ).apply {
             title = windowTitle
             gravity = Gravity.TOP or Gravity.LEFT
-            x = if (isFullWidth) 0 else over.left
-            y = if (isFullHeight) 0 else over.top
+            x = if (isFull) 0 else over.left
+            y = if (isFull) 0 else over.top
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 fitInsetsTypes = 0
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS

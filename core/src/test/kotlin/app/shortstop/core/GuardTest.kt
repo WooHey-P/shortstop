@@ -7,17 +7,24 @@ import app.shortstop.core.Target.YOUTUBE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class GuardTest {
     private val guard = Guard()
     private var now = 0L
 
-    private fun shorts(target: Target = YOUTUBE, inTab: Boolean = false, homeTab: Boolean = true) =
-        Look(target, Sighting(inTab, if (homeTab) FakeNode() else null))
+    private fun shorts(target: Target = YOUTUBE, inTab: Boolean = false, homeTab: Boolean = true, window: Int = target.ordinal) =
+        Look(target, Sighting(inTab, if (homeTab) FakeNode() else null), window)
 
-    private val normal = Look(YOUTUBE, null)
-    private val otherApp = Look(null, null)
+    private val normal = Look(YOUTUBE, null, YOUTUBE.ordinal)
+    private val otherApp = Look(null, null, windowId = 99)
+
+    /** 두 앱 모두 숏폼이 아닌 화면을 지나왔다. */
+    @Before
+    fun walkIn() {
+        Target.entries.forEach { look(Look(it, null, it.ordinal)) }
+    }
 
     private fun look(look: Look, after: Long = Guard.SETTLE_MS): Step {
         now += after
@@ -52,9 +59,9 @@ class GuardTest {
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = false), look(shorts()))
         assertEquals(Step.GaveUp(YOUTUBE), look(shorts()))
         repeat(5) { assertEquals(Step.None, look(shorts())) }
-        assertTrue(guard.isStuck)
+        assertTrue(guard.isBusy)
         look(otherApp)
-        assertFalse(guard.isStuck)
+        assertFalse(guard.isBusy)
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
     }
 
@@ -73,6 +80,16 @@ class GuardTest {
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
         look(normal)
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
+    }
+
+    @Test
+    fun `열자마자 숏폼이면 뒤로 가기가 앱을 닫으므로 홈 탭을 먼저 누른다`() {
+        val firstScreen = shorts(window = 7)
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(firstScreen))
+        assertEquals(Step.Returned(YOUTUBE), look(Look(YOUTUBE, null, 7)))
+        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(firstScreen))
+        look(Look(YOUTUBE, null, 7))
+        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts(window = 8, homeTab = false)))
     }
 
     @Test

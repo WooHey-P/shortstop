@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -81,6 +82,7 @@ fun App(model: AppModel) {
         Screen.ABOUT -> AboutScreen(
             onReadDisclosure = { model.go(Screen.DISCLOSURE) },
             onOpenAccessibility = context::openAccessibilitySettings,
+            onOpenPage = context::openPage,
             onBack = model::back,
         )
     }
@@ -113,6 +115,13 @@ fun Page(mood: Mood, top: @Composable ColumnScope.() -> Unit, bottom: @Composabl
 fun Context.openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 
 fun Context.openAppInfo() = openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+
+/** 브라우저가 없는 기기에서는 주소를 보여 준다. */
+fun Context.openPage(url: Int) = try {
+    startActivity(Intent(Intent.ACTION_VIEW, getString(url).toUri()))
+} catch (_: ActivityNotFoundException) {
+    Toast.makeText(this, url, Toast.LENGTH_LONG).show()
+}
 
 private fun Context.openSettings(intent: Intent) = try {
     startActivity(intent)

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -86,3 +87,14 @@ object Type {
 @Composable
 fun Words(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = LocalGround.current.ink) =
     BasicText(text, modifier, style.copy(color = color))
+
+/** 큰 글씨와 좁은 화면에서도 숫자를 두 줄로 쪼개지 않고 줄인다. */
+@Composable
+fun BigNumber(text: String, modifier: Modifier = Modifier) = BasicText(
+    text,
+    modifier,
+    Type.number.copy(color = LocalGround.current.ink),
+    maxLines = 1,
+    softWrap = false,
+    autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = Type.number.fontSize, stepSize = 2.sp),
+)

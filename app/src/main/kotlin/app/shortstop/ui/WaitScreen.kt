@@ -90,9 +90,8 @@ private fun WaitStatement(wait: Wait) {
     val phase = wait.phase
     if (phase is Phase.Counting) {
         val spoken = stringResource(R.string.wait_counting_spoken, wait.seconds)
-        Words(
+        BigNumber(
             phase.left.toString(),
-            Type.number,
             Modifier.clearAndSetSemantics {
                 contentDescription = spoken
                 liveRegion = LiveRegionMode.Polite

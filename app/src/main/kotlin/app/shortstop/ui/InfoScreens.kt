@@ -31,10 +31,12 @@ fun HelpScreen(advancedProtection: Boolean, onOpenAppInfo: () -> Unit, onOpenAcc
     }
 
 @Composable
-fun AboutScreen(onReadDisclosure: () -> Unit, onOpenAccessibility: () -> Unit, onBack: () -> Unit) =
+fun AboutScreen(onReadDisclosure: () -> Unit, onOpenAccessibility: () -> Unit, onOpenPage: (Int) -> Unit, onBack: () -> Unit) =
     InfoPage(R.string.about_title, onBack) {
         Passage(R.string.about_data_title, R.string.about_data)
         LinkRow(stringResource(R.string.about_disclosure), onReadDisclosure)
+        LinkRow(stringResource(R.string.about_privacy), { onOpenPage(R.string.url_privacy) }, stringResource(R.string.about_opens_browser))
+        LinkRow(stringResource(R.string.about_contact), { onOpenPage(R.string.url_contact) }, stringResource(R.string.about_opens_browser))
         Passage(R.string.about_off_title, R.string.about_off)
         LinkRow(stringResource(R.string.open_accessibility), onOpenAccessibility)
         Passage(R.string.about_license_title, R.string.about_license)
