@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "shortstop"
 include(":core")
+include(":app")
+include(":fixture")

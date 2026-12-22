@@ -34,7 +34,7 @@ class GuardTest {
         assertEquals(Step.None, look(shorts(), after = 100))
         assertEquals(Step.None, look(otherApp, after = 100))
         assertEquals(Step.None, look(shorts(), after = 100))
-        assertEquals(Step.Returned(YOUTUBE), look(normal))
+        assertEquals(Step.None, look(normal))
         assertEquals(Step.None, look(normal))
     }
 
@@ -74,8 +74,7 @@ class GuardTest {
     @Test
     fun `다른 앱으로 옮겨 가면 남은 행동을 버린다`() {
         look(shorts())
-        assertEquals(Step.Returned(YOUTUBE), look(otherApp))
-        assertEquals(Step.None, look(otherApp))
+        repeat(3) { assertEquals(Step.None, look(otherApp)) }
     }
 
     @Test
@@ -83,5 +82,20 @@ class GuardTest {
         look(shorts())
         guard.reset()
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts(), after = 1))
+    }
+
+    @Test
+    fun `다른 대상 앱의 숏폼으로 옮겨 가면 기다리지 않고 새로 막는다`() {
+        look(shorts())
+        assertEquals(Step.Act(INSTAGRAM, BACK, isFirst = true), look(shorts(INSTAGRAM), after = 100))
+        repeat(3) { look(shorts(INSTAGRAM)) }
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+    }
+
+    @Test
+    fun `나간 곳이 다른 대상 앱이어도 뒤로 가면 나간다는 것을 기억한다`() {
+        look(shorts(INSTAGRAM))
+        look(normal, after = 100)
+        assertEquals(Step.Act(INSTAGRAM, HOME_TAB, isFirst = true), look(shorts(INSTAGRAM)))
     }
 }

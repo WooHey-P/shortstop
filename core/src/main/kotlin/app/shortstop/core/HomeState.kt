@@ -54,6 +54,6 @@ enum class SwitchOff { NOW, AFTER_WAIT, UNAVAILABLE }
 /** 막고 있을 때만 기다리게 한다. 막지 않는 동안의 설정 변경에는 마찰이 필요 없다. */
 fun switchOffRule(state: HomeState): SwitchOff = when (state) {
     HomeState.Intro, HomeState.Declined, HomeState.NoApps -> SwitchOff.UNAVAILABLE
-    is HomeState.ServiceOff, HomeState.Stalled, HomeState.NothingOn -> SwitchOff.NOW
-    HomeState.Connecting, is HomeState.Open, is HomeState.Guarding -> SwitchOff.AFTER_WAIT
+    is HomeState.ServiceOff, HomeState.Connecting, HomeState.Stalled, HomeState.NothingOn -> SwitchOff.NOW
+    is HomeState.Open, is HomeState.Guarding -> SwitchOff.AFTER_WAIT
 }

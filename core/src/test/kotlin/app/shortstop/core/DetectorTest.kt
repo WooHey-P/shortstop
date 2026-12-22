@@ -94,4 +94,26 @@ class DetectorTest {
         assertNotNull(detect(instagram("clips_viewer_view_pager" to FakeNode(half), bounds = half)))
         assertNull(detect(instagram("clips_viewer_view_pager" to FakeNode(Box(0, 0, 1080, 1190)), bounds = half)))
     }
+
+    @Test
+    fun `뷰어 id는 각각 혼자서도 알아본다`() {
+        Target.entries.forEach { target ->
+            ruleFor(target).viewerIds.forEach { id ->
+                assertNotNull("$target $id", detect(FakeScreen(target, mapOf(id to listOf(FakeNode())))))
+            }
+        }
+        assertEquals(
+            setOf("clips_viewer_view_pager", "clips_viewer_container", "reel_recycler", "reel_watch_fragment_root", "reel_player_page_container"),
+            Target.entries.flatMap { ruleFor(it).viewerIds }.toSet(),
+        )
+    }
+
+    @Test
+    fun `가로와 세로가 모두 절반을 넘어야 한다`() {
+        val window = Box(0, 0, 100, 100)
+        assertFalse(Box(0, 0, 50, 100).fills(window))
+        assertFalse(Box(0, 0, 100, 50).fills(window))
+        assertTrue(Box(0, 0, 51, 51).fills(window))
+        assertFalse(Box(-60, 0, 40, 100).fills(window))
+    }
 }

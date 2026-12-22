@@ -45,9 +45,17 @@ class HomeStateTest {
 
     @Test
     fun `막고 있을 때만 끄기 전에 기다린다`() {
-        assertEquals(SwitchOff.AFTER_WAIT, switchOffRule(HomeState.Guarding(setOf(YOUTUBE))))
-        assertEquals(SwitchOff.AFTER_WAIT, switchOffRule(HomeState.Open(1)))
-        assertEquals(SwitchOff.NOW, switchOffRule(HomeState.ServiceOff(false)))
-        assertEquals(SwitchOff.UNAVAILABLE, switchOffRule(HomeState.Declined))
+        val table = mapOf(
+            HomeState.Intro to SwitchOff.UNAVAILABLE,
+            HomeState.Declined to SwitchOff.UNAVAILABLE,
+            HomeState.ServiceOff(false) to SwitchOff.NOW,
+            HomeState.Connecting to SwitchOff.NOW,
+            HomeState.Stalled to SwitchOff.NOW,
+            HomeState.NoApps to SwitchOff.UNAVAILABLE,
+            HomeState.NothingOn to SwitchOff.NOW,
+            HomeState.Open(1) to SwitchOff.AFTER_WAIT,
+            HomeState.Guarding(setOf(YOUTUBE)) to SwitchOff.AFTER_WAIT,
+        )
+        table.forEach { (state, expected) -> assertEquals("$state", expected, switchOffRule(state)) }
     }
 }

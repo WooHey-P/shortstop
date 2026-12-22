@@ -8,8 +8,6 @@ sealed interface Step {
     /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. */
     data class Act(val target: Target, val move: Move, val isFirst: Boolean) : Step
 
-    data class Returned(val target: Target) : Step
-
     data class GaveUp(val target: Target) : Step
 }
 
@@ -24,11 +22,15 @@ data class Look(val target: Target?, val sighting: Sighting?)
  */
 class Guard {
     private sealed interface State {
-        data object Idle : State
+        val target: Target?
 
-        data class Returning(val target: Target, val done: List<Move>, val actedAt: Long) : State
+        data object Idle : State {
+            override val target = null
+        }
 
-        data class Stuck(val target: Target) : State
+        data class Returning(override val target: Target, val done: List<Move>, val actedAt: Long) : State
+
+        data class Stuck(override val target: Target) : State
     }
 
     private var state: State = State.Idle
@@ -40,25 +42,34 @@ class Guard {
         state = State.Idle
     }
 
-    fun onLook(now: Long, look: Look): Step = when (val current = state) {
-        State.Idle -> if (look.isShortForm) act(now, look, done = emptyList()) else Step.None
+    fun onLook(now: Long, look: Look): Step {
+        // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
+        if (look.target != null && state.target != null && look.target != state.target) finish(look)
+        return when (val current = state) {
+            State.Idle -> if (look.isShortForm) act(now, look, done = emptyList()) else Step.None
 
-        is State.Stuck -> {
-            if (!look.isShortForm || look.target != current.target) state = State.Idle
-            Step.None
-        }
+            is State.Stuck -> {
+                if (!look.isShortForm) finish(look)
+                Step.None
+            }
 
-        is State.Returning -> when {
-            now - current.actedAt < SETTLE_MS -> Step.None
+            is State.Returning -> when {
+                now - current.actedAt < SETTLE_MS -> Step.None
 
-            look.isShortForm && look.target == current.target -> act(now, look, current.done)
+                look.isShortForm -> act(now, look, current.done)
 
-            else -> {
-                if (look.target == null && current.done.last() == Move.BACK) backExits += current.target
-                state = State.Idle
-                Step.Returned(current.target)
+                else -> {
+                    finish(look)
+                    Step.None
+                }
             }
         }
+    }
+
+    private fun finish(look: Look) {
+        val last = state
+        if (last is State.Returning && last.done.last() == Move.BACK && look.target != last.target) backExits += last.target
+        state = State.Idle
     }
 
     private val Look.isShortForm get() = target != null && sighting != null
