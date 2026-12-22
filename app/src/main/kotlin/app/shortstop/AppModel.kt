@@ -52,6 +52,7 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
     var wait by mutableStateOf<Wait?>(null)
         private set
 
+    val hasAgreed get() = store.saved.value.consent == Consent.GIVEN
     val isServiceEnabled get() = device.isServiceEnabled()
     val hasAdvancedProtection get() = device.hasAdvancedProtection()
 
@@ -158,6 +159,7 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
         val target = current.switchOff
         when {
             target == null -> if (state is HomeState.Guarding) store.open(current.minutes)
+            target !in device.installed() -> Unit
             switchOffRule(state) == SwitchOff.AFTER_WAIT -> store.switchOffAfterWait(target)
             switchOffRule(state) == SwitchOff.NOW -> store.switch(target, false)
         }

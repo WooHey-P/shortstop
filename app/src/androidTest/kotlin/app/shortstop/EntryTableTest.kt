@@ -73,7 +73,7 @@ class EntryTableTest {
     fun S1_동의_전에_권한이_켜져_있으면_고지에서_끌_수_있다() {
         open {}
         button("어떻게 막는지 보기").performClick()
-        button("이미 켜 둔 접근성 권한 끄러 가기").assertIsEnabled()
+        button("접근성 권한 끄러 가기").assertIsEnabled()
     }
 
     @Test
@@ -213,13 +213,28 @@ class EntryTableTest {
     }
 
     @Test
+    fun S9_기다리는_사이_그_앱이_지워지면_끄지_않고_횟수도_세지_않는다() {
+        val device = open()
+        switch("YouTube 쇼츠").performClick()
+        finishWait(device, 20)
+        device.targets = setOf(Target.INSTAGRAM)
+        button("쇼츠 막기 끄기").performClick()
+        sees("릴스를\n막고 있어요")
+        assertTrue(Target.YOUTUBE in store.saved.value.switchedOn)
+        assertEquals(20, store.waitSeconds())
+    }
+
+    @Test
     fun 막는_중에도_고지와_완전히_끄는_길이_있다() {
         open()
         button("앱 정보").performClick()
         button("접근성 설정 열기").assertIsEnabled()
         button("접근성 고지 읽기").performClick()
         sees("하지 않는 일")
-        Espresso.pressBack()
+        // 다시 읽는 화면에서 거절하면 기다림 없이 꺼지는 지름길이 된다.
+        missing("동의하지 않기")
+        button("접근성 권한 끄러 가기").assertIsEnabled()
+        button("돌아가기").performClick()
         button("돌아가기").performClick()
         button("막히지 않거나 잘못 막힐 때").performClick()
         button("접근성 설정 열기").assertIsEnabled()

@@ -95,6 +95,7 @@ class GuardService : AccessibilityService() {
         handler.removeCallbacks(onExpiry)
         handler.removeCallbacks(recheck)
         guard.reset()
+        curtain.hide()
         val remaining = store.pauseRemainingMs()
         if (remaining > 0) wakeAtExpiry(remaining) else look()
     }
@@ -109,11 +110,12 @@ class GuardService : AccessibilityService() {
         when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
             Step.None -> if (guard.isStuck) recheckAfter(STUCK_POLL_MS)
 
+            is Step.Returned -> store.recordBlock(step.target, returned = true)
+
             is Step.Act -> {
                 val done = perform(step.move, seen.look.sighting)
                 log("${step.move} on ${step.target}: $done")
                 if (step.isFirst) curtain.show(step.target, timeUp = isJustExpired(), over = seen.bounds)
-                store.recordBlock(step.target, returned = done)
                 recheckAfter(Guard.SETTLE_MS + 20)
             }
 
@@ -124,6 +126,11 @@ class GuardService : AccessibilityService() {
                 recheckAfter(STUCK_POLL_MS)
             }
         }
+        // 다른 앱의 이벤트는 오지 않으므로 막이 떠 있는 동안은 떠났는지 직접 본다.
+        if (curtain.isShown) {
+            if (seen.packageName != null) curtain.keepOnlyOver(seen.packageName)
+            if (!handler.hasCallbacks(recheck)) recheckAfter(Guard.SETTLE_MS)
+        }
     }
 
     private fun recheckAfter(delay: Long) {
@@ -131,15 +138,15 @@ class GuardService : AccessibilityService() {
         handler.postDelayed(recheck, delay)
     }
 
-    private class Seen(val look: Look, val bounds: Rect)
+    private class Seen(val look: Look, val bounds: Rect, val packageName: String?)
 
     private fun readScreen(): Seen {
         val window = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
         val root = window?.root
         val target = Target.of(root?.packageName)?.takeIf { it in store.saved.value.switchedOn }
         val bounds = Rect().also { window?.getBoundsInScreen(it) }
-        if (root == null || target == null) return Seen(Look(null, null), bounds)
-        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox()))), bounds)
+        if (root == null || target == null) return Seen(Look(null, null), bounds, root?.packageName?.toString())
+        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox()))), bounds, target.packageName)
     }
 
     private fun perform(move: Move, sighting: Sighting?): Boolean = when (move) {

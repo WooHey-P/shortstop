@@ -30,7 +30,13 @@ fun IntroScreen(onNext: () -> Unit) = Page(
 
 /** Play 정책의 눈에 띄는 고지. 다른 안내와 섞지 않고, 뒤로 가기는 동의가 아니다. */
 @Composable
-fun DisclosureScreen(serviceAlreadyOn: Boolean, onAnswer: (Boolean) -> Unit, onOpenAccessibility: () -> Unit) = Page(
+fun DisclosureScreen(
+    alreadyAgreed: Boolean,
+    serviceAlreadyOn: Boolean,
+    onAnswer: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+) = Page(
     Mood.BLANK,
     top = {
         Column(Modifier.edge()) {
@@ -45,9 +51,14 @@ fun DisclosureScreen(serviceAlreadyOn: Boolean, onAnswer: (Boolean) -> Unit, onO
     },
     bottom = {
         Column(Modifier.edge()) {
-            Bar(stringResource(R.string.disclosure_agree), { onAnswer(true) })
-            Spacer(Modifier.height(12.dp))
-            Bar(stringResource(R.string.disclosure_decline), { onAnswer(false) }, filled = false)
+            if (alreadyAgreed) {
+                // 다시 읽는 화면에 거절 버튼을 두면 기다림을 건너뛰는 끄기가 된다. 철회는 접근성 설정에서 바로 한다.
+                Bar(stringResource(R.string.back_home), onBack, filled = false)
+            } else {
+                Bar(stringResource(R.string.disclosure_agree), { onAnswer(true) })
+                Spacer(Modifier.height(12.dp))
+                Bar(stringResource(R.string.disclosure_decline), { onAnswer(false) }, filled = false)
+            }
             if (serviceAlreadyOn) LinkRow(stringResource(R.string.disclosure_turn_off), onOpenAccessibility)
         }
     },

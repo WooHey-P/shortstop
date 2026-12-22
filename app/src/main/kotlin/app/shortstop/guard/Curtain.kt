@@ -12,6 +12,7 @@ import android.graphics.text.LineBreakConfig
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -32,6 +33,9 @@ class Curtain(private val service: AccessibilityService) {
     private val accessibility = service.getSystemService(AccessibilityManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private var view: CurtainView? = null
+    private var target: Target? = null
+    private var shownAt = 0L
+    val isShown get() = view != null
 
     fun show(target: Target, timeUp: Boolean, over: Rect) {
         remove()
@@ -39,8 +43,15 @@ class Curtain(private val service: AccessibilityService) {
         next.setOnClickListener { hide() }
         runCatching { windowManager.addView(next, layoutParams(next.title, over)) }.onFailure { return }
         view = next
+        this.target = target
+        shownAt = SystemClock.uptimeMillis()
         next.play()
         handler.postDelayed(::hide, visibleMs())
+    }
+
+    /** 접근성 설정으로 오래 떠 있을 때, 다른 앱으로 옮겨 간 사람을 가로막지 않는다. */
+    fun keepOnlyOver(packageName: String) {
+        if (packageName != target?.packageName && SystemClock.uptimeMillis() - shownAt >= SHOW_MS) hide()
     }
 
     fun hide() {

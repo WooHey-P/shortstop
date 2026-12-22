@@ -8,6 +8,9 @@ sealed interface Step {
     /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. */
     data class Act(val target: Target, val move: Move, val isFirst: Boolean) : Step
 
+    /** 새 화면에서 숏폼이 사라진 것을 확인했다. */
+    data class Returned(val target: Target) : Step
+
     data class GaveUp(val target: Target) : Step
 }
 
@@ -47,32 +50,31 @@ class Guard {
 
     fun onLook(now: Long, look: Look): Step {
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
-        if (look.target != null && state.target != null && look.target != state.target) finish(look)
+        if (look.target != null && state.target != null && look.target != state.target) {
+            val ended = finish(look)
+            if (!look.isShortForm) return ended
+        }
         return when (val current = state) {
             State.Idle -> if (look.isShortForm) act(now, look, done = emptyList()) else Step.None
 
-            is State.Stuck -> {
-                if (!look.isShortForm) finish(look)
-                Step.None
-            }
+            is State.Stuck -> if (look.isShortForm) Step.None else finish(look)
 
             is State.Returning -> when {
                 now - current.actedAt < SETTLE_MS -> Step.None
 
                 look.isShortForm -> act(now, look, current.done)
 
-                else -> {
-                    finish(look)
-                    Step.None
-                }
+                else -> finish(look)
             }
         }
     }
 
-    private fun finish(look: Look) {
+    private fun finish(look: Look): Step {
         val last = state
-        if (last is State.Returning && last.done.last() == Move.BACK && look.target != last.target) backExits += last.target
         state = State.Idle
+        if (last !is State.Returning) return Step.None
+        if (last.done.last() == Move.BACK && look.target != last.target) backExits += last.target
+        return Step.Returned(last.target)
     }
 
     private val Look.isShortForm get() = target != null && sighting != null

@@ -60,8 +60,10 @@ fun App(model: AppModel) {
         }
 
         Screen.DISCLOSURE -> DisclosureScreen(
+            alreadyAgreed = model.hasAgreed,
             serviceAlreadyOn = model.isServiceEnabled,
             onAnswer = model::answerDisclosure,
+            onBack = model::back,
             onOpenAccessibility = context::openAccessibilitySettings,
         )
 

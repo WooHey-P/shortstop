@@ -22,6 +22,7 @@ class GuardServiceTest {
     private val automation = InstrumentationRegistry.getInstrumentation()
         .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
     private val store get() = appContext.store
+    private var servicesBefore = "null"
 
     @Before
     fun setUp() {
@@ -31,6 +32,7 @@ class GuardServiceTest {
         store.setConsent(Consent.GIVEN)
         Target.entries.forEach { store.switch(it, true) }
         store.closeNow()
+        servicesBefore = shell("settings get secure enabled_accessibility_services").trim()
         shell("settings put secure enabled_accessibility_services app.shortstop/${GuardService::class.java.name}")
         waitUntil("서비스 연결", 15_000) { GuardService.isConnected.value }
     }
@@ -38,7 +40,12 @@ class GuardServiceTest {
     @After
     fun tearDown() {
         shell("am force-stop $INSTAGRAM")
-        shell("settings delete secure enabled_accessibility_services")
+        // 준비 단계에서 건너뛰었으면 바꾼 것이 없다.
+        if (servicesBefore == "null" || servicesBefore.isEmpty()) {
+            shell("settings delete secure enabled_accessibility_services")
+        } else {
+            shell("settings put secure enabled_accessibility_services $servicesBefore")
+        }
     }
 
     @Test
@@ -46,7 +53,7 @@ class GuardServiceTest {
         launch()
         tap("clips_tab")
         waitUntil("피드") { isOn("open_feed_reel") }
-        assertEquals(Target.INSTAGRAM, store.saved.value.last?.target)
+        waitUntil("성공 기록") { store.saved.value.last?.let { it.target == Target.INSTAGRAM && it.returned } == true }
     }
 
     @Test
@@ -103,7 +110,7 @@ class GuardServiceTest {
         SystemClock.sleep(3_000)
         launch("--es start clips")
         waitUntil("피드") { isOn("open_feed_reel") }
-        assertEquals(true, store.saved.value.last?.returned)
+        waitUntil("성공 기록") { store.saved.value.last?.returned == true }
     }
 
     private fun launch(extras: String = "") {

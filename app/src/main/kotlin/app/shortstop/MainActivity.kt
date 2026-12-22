@@ -34,9 +34,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop() {
-        super.onStop()
-        if (!isChangingConfigurations) model.leftScreen()
+    /** 분할 화면에서는 옆 앱을 만져도 멈추지 않으므로 onStop으로는 떠난 것을 알 수 없다. 알림창은 여기에 걸리지 않는다. */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (!isTopResumedActivity && !isChangingConfigurations) model.leftScreen()
     }
 
     private companion object {

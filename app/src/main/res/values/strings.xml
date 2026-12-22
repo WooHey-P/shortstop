@@ -30,7 +30,7 @@
     <string name="disclosure_keep">읽은 구조는 바로 버립니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱만 이 기기에 남습니다.</string>
     <string name="disclosure_agree">동의하고 계속</string>
     <string name="disclosure_decline">동의하지 않기</string>
-    <string name="disclosure_turn_off">이미 켜 둔 접근성 권한 끄러 가기</string>
+    <string name="disclosure_turn_off">접근성 권한 끄러 가기</string>
 
     <!-- 홈: 상태 -->
     <string name="home_state_declined">아직\n막지 않아요</string>
@@ -43,7 +43,7 @@
     <string name="home_state_stalled">막기가\n멈췄어요</string>
     <string name="home_detail_stalled">권한은 켜져 있는데 서비스가 응답하지 않습니다. 접근성 설정에서 숏스톱을 껐다가 다시 켜 주세요.</string>
     <string name="home_state_no_apps">막을 앱이\n없어요</string>
-    <string name="home_detail_no_apps">Instagram이나 YouTube를 설치하면 바로 막기 시작합니다.</string>
+    <string name="home_detail_no_apps">Instagram이나 YouTube를 설치하면 여기에서 막을 수 있습니다.</string>
     <string name="home_state_nothing_on">지금은\n막지 않아요</string>
     <string name="home_detail_nothing_on">아래에서 막을 앱을 켜세요.</string>
     <string name="home_state_open">뒤에 다시 막아요</string>
@@ -103,7 +103,7 @@
     <string name="help_protected_title">고급 보호 모드가 켜져 있어요</string>
     <string name="help_protected">Android 17부터 이 모드는 화면 읽기 도구가 아닌 앱의 접근성 권한을 막을 수 있습니다. 그런 경우 숏스톱은 이 기기에서 작동하지 않습니다. 보호 모드를 끄면 기기 보안이 약해지니 숏스톱 때문에 끄는 것은 권하지 않습니다.</string>
     <string name="help_missed_title">릴스나 쇼츠가 막히지 않아요</string>
-    <string name="help_missed">접근성 설정에서 숏스톱을 껐다가 다시 켜 보세요. 그래도 막히지 않으면 Instagram이나 YouTube가 업데이트되어 화면 구조가 바뀐 것입니다. 숏스톱도 새 버전이 필요합니다.</string>
+    <string name="help_missed">먼저 홈에서 그 앱의 막기가 켜져 있는지, 잠깐 열어 둔 동안은 아닌지 보세요. 둘 다 아니면 접근성 설정에서 숏스톱을 껐다가 다시 켜 보세요. 그래도 막히지 않으면 Instagram이나 YouTube가 업데이트되어 화면 구조가 바뀌었을 수 있습니다. 그때는 숏스톱도 새 버전이 필요합니다.</string>
     <string name="help_wrong_title">다른 화면까지 막혀요</string>
     <string name="help_wrong">접근성 설정에서 숏스톱을 끄면 기다리지 않고 바로 멈춥니다.</string>
     <string name="open_accessibility">접근성 설정 열기</string>
