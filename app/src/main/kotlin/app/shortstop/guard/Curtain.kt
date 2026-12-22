@@ -7,6 +7,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.text.LineBreakConfig
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -31,11 +33,11 @@ class Curtain(private val service: AccessibilityService) {
     private val handler = Handler(Looper.getMainLooper())
     private var view: CurtainView? = null
 
-    fun show(target: Target, timeUp: Boolean) {
+    fun show(target: Target, timeUp: Boolean, over: Rect) {
         remove()
-        val next = CurtainView(service, target, timeUp)
+        val next = CurtainView(service, target, timeUp, over.height())
         next.setOnClickListener { hide() }
-        runCatching { windowManager.addView(next, layoutParams(next.title)) }.onFailure { return }
+        runCatching { windowManager.addView(next, layoutParams(next.title, over)) }.onFailure { return }
         view = next
         next.play()
         handler.postDelayed(::hide, visibleMs())
@@ -60,12 +62,14 @@ class Curtain(private val service: AccessibilityService) {
     private fun visibleMs(): Long {
         val base = if (accessibility.isTouchExplorationEnabled) TALKBACK_MS else SHOW_MS
         val content = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
-        return accessibility.getRecommendedTimeoutMillis(base, content).coerceAtMost(MAX_MS).toLong()
+        return accessibility.getRecommendedTimeoutMillis(base, content).toLong()
     }
 
-    private fun layoutParams(windowTitle: CharSequence) = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.MATCH_PARENT,
+    /** 분할 화면에서 옆 앱까지 가리지 않도록 막는 창만 덮는다. */
+    @SuppressLint("RtlHardcoded") // 창 위치가 절대 좌표라 언어 방향과 상관없다.
+    private fun layoutParams(windowTitle: CharSequence, over: Rect) = WindowManager.LayoutParams(
+        over.width(),
+        over.height(),
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         // 초점을 가져오지 않아야 뒤로 가기가 원래 앱에 간다.
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -74,6 +78,9 @@ class Curtain(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         title = windowTitle
+        gravity = Gravity.TOP or Gravity.LEFT
+        x = over.left
+        y = over.top
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -85,13 +92,12 @@ class Curtain(private val service: AccessibilityService) {
     private companion object {
         const val SHOW_MS = 1_600
         const val TALKBACK_MS = 4_000
-        const val MAX_MS = 10_000
         const val LIFT_MS = 180L
     }
 }
 
 @SuppressLint("ViewConstructor")
-private class CurtainView(context: Context, target: Target, timeUp: Boolean) : LinearLayout(context) {
+private class CurtainView(context: Context, target: Target, timeUp: Boolean, windowHeight: Int) : LinearLayout(context) {
     private val chalk = context.getColor(R.color.chalk)
     private val linePaint = Paint().apply { color = chalk }
     private val ballPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.clay) }
@@ -127,15 +133,17 @@ private class CurtainView(context: Context, target: Target, timeUp: Boolean) : L
                 setAutoSizeTextTypeUniformWithConfiguration(24, 80, 2, TypedValue.COMPLEX_UNIT_SP)
                 setPadding(side, dp(48f).toInt(), dp(88f).toInt(), dp(20f).toInt())
             },
-            LayoutParams(LayoutParams.MATCH_PARENT, 0, 3f),
+            LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
         )
         addView(lineView, LayoutParams(LayoutParams.MATCH_PARENT, lineHeight.toInt()))
         addView(
             text(context.getString(stays) + "\n" + context.getString(R.string.curtain_how_to_open), R.font.plex_kr_regular, 17f).apply {
                 setLineSpacing(0f, 1.35f)
                 setPadding(side, dp(24f).toInt(), side, dp(32f).toInt())
+                // 글자가 커지면 설명이 늘어나고 제목이 줄어든다. 설명은 잘리면 안 된다.
+                minHeight = windowHeight * 2 / 5
             },
-            LayoutParams(LayoutParams.MATCH_PARENT, 0, 2f),
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
         )
         contentDescription = "$title. ${context.getString(stays)}. ${context.getString(R.string.curtain_how_to_open)}"
     }
@@ -183,6 +191,7 @@ private class CurtainView(context: Context, target: Target, timeUp: Boolean) : L
         setTextColor(chalk)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lineBreakWordStyle = LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
     }
 
     private fun dp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)

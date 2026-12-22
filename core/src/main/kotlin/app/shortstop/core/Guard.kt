@@ -38,6 +38,9 @@ class Guard {
     /** 뒤로 갔더니 앱을 나가 버린 대상. 다음에는 홈 탭을 먼저 누른다. */
     private val backExits = mutableSetOf<Target>()
 
+    /** 포기한 상태. 사용자가 이 화면을 떠났는지는 이벤트로 알 수 없어 호출하는 쪽이 가끔 다시 봐야 한다. */
+    val isStuck get() = state is State.Stuck
+
     fun reset() {
         state = State.Idle
     }

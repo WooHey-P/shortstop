@@ -1,0 +1,145 @@
+package app.shortstop
+
+import android.app.UiAutomation
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import app.shortstop.core.Consent
+import app.shortstop.core.Target
+import app.shortstop.guard.GuardService
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+
+/** 진짜 서비스를 켜고 :fixture(Instagram 흉내 앱)를 조작한다. fixture가 없으면 건너뛴다. */
+class GuardServiceTest {
+    private val automation = InstrumentationRegistry.getInstrumentation()
+        .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private val store get() = appContext.store
+
+    @Before
+    fun setUp() {
+        val version = shell("dumpsys package $INSTAGRAM").lines().find { "versionName=" in it }.orEmpty()
+        assumeTrue("fixture가 설치되어 있어야 한다", "fixture" in version)
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        store.setConsent(Consent.GIVEN)
+        Target.entries.forEach { store.switch(it, true) }
+        store.closeNow()
+        shell("settings put secure enabled_accessibility_services app.shortstop/${GuardService::class.java.name}")
+        waitUntil("서비스 연결", 15_000) { GuardService.isConnected.value }
+    }
+
+    @After
+    fun tearDown() {
+        shell("am force-stop $INSTAGRAM")
+        shell("settings delete secure enabled_accessibility_services")
+    }
+
+    @Test
+    fun 릴스_탭은_피드로_돌아온다() {
+        launch()
+        tap("clips_tab")
+        waitUntil("피드") { isOn("open_feed_reel") }
+        assertEquals(Target.INSTAGRAM, store.saved.value.last?.target)
+    }
+
+    @Test
+    fun 피드와_DM에서_연_릴스는_열었던_자리로_돌아온다() {
+        launch()
+        tap("open_feed_reel")
+        waitUntil("피드") { isOn("open_feed_reel") }
+        SystemClock.sleep(SETTLED)
+        tap("direct_tab")
+        tap("open_thread")
+        tap("open_dm_reel")
+        waitUntil("대화") { isOn("open_dm_reel") }
+    }
+
+    @Test
+    fun 스토리와_대화는_그대로_둔다() {
+        launch()
+        tap("open_story")
+        SystemClock.sleep(SETTLED)
+        assertNotNull(find("reel_viewer_root"))
+        launch()
+        tap("direct_tab")
+        tap("open_thread")
+        SystemClock.sleep(SETTLED)
+        assertNotNull(find("open_dm_reel"))
+    }
+
+    @Test
+    fun 동의_전과_꺼_둔_앱과_열린_동안에는_막지_않는다() {
+        val quiet = listOf(
+            { store.setConsent(Consent.UNANSWERED) },
+            { store.setConsent(Consent.GIVEN); store.switch(Target.INSTAGRAM, false) },
+            { store.switch(Target.INSTAGRAM, true); store.open(5) },
+        )
+        quiet.forEach { prepare ->
+            prepare()
+            launch()
+            tap("clips_tab")
+            SystemClock.sleep(SETTLED)
+            assertTrue(isOnReels())
+        }
+        // 다시 막으면 새 이벤트가 없어도 보고 있던 화면을 바로 막는다.
+        store.closeNow()
+        waitUntil("피드") { isOn("open_feed_reel") }
+    }
+
+    @Test
+    fun 돌려보내지_못하면_멈추고_실패를_남기며_떠났다_오면_다시_막는다() {
+        launch("--es start clips --ez stubborn true")
+        waitUntil("실패 기록", 8_000) { store.saved.value.last?.returned == false }
+        SystemClock.sleep(SETTLED)
+        assertTrue(isOnReels())
+        shell("input keyevent KEYCODE_HOME")
+        SystemClock.sleep(3_000)
+        launch("--es start clips")
+        waitUntil("피드") { isOn("open_feed_reel") }
+        assertEquals(true, store.saved.value.last?.returned)
+    }
+
+    private fun launch(extras: String = "") {
+        shell("am start -n $INSTAGRAM/fixture.FakeInstagram $extras")
+        waitUntil("fixture") { find("swipeable_tab_view_pager") != null }
+        SystemClock.sleep(300)
+    }
+
+    private fun isOnReels() = find("open_feed_reel") == null && find("clips_video_container") != null
+
+    /** 그 버튼이 있고, 막이 걷힌 뒤에도 남아 있는가. */
+    private fun isOn(id: String) = find(id) != null && !isOnReels()
+
+    private fun find(id: String): AccessibilityNodeInfo? =
+        automation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("$INSTAGRAM:id/$id")?.firstOrNull { it.isVisibleToUser }
+
+    private fun tap(id: String) {
+        waitUntil(id) { find(id) != null }
+        find(id)!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        SystemClock.sleep(200)
+    }
+
+    private fun waitUntil(what: String, timeout: Long = 5_000, condition: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeout
+        while (SystemClock.uptimeMillis() < end) {
+            if (condition()) return
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("시간 안에 오지 않았다: $what")
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+
+    private companion object {
+        const val INSTAGRAM = "com.instagram.android"
+        const val SETTLED = 1_200L
+    }
+}

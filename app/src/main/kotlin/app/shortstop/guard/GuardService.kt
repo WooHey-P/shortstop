@@ -55,7 +55,9 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!isGuarding()) return
+        if (store.saved.value.consent != Consent.GIVEN) return
+        val pauseLeft = store.pauseRemainingMs()
+        if (pauseLeft > 0) return wakeAtExpiry(pauseLeft)
         val wait = lastLookAt + LOOK_EVERY_MS - SystemClock.uptimeMillis()
         handler.removeCallbacks(lookNow)
         if (wait <= 0) look() else handler.postDelayed(lookNow, wait)
@@ -83,12 +85,18 @@ class GuardService : AccessibilityService() {
     private fun wakeKey(saved: Saved): Triple<Consent, Set<Target>, Pause?> =
         Triple(saved.consent, saved.switchedOn, saved.pause)
 
+    /** Handler는 절전 시간을 세지 않아 늦어진다. 이벤트가 올 때마다 남은 시간으로 다시 맞춘다. */
+    private fun wakeAtExpiry(pauseLeft: Long) {
+        handler.removeCallbacks(onExpiry)
+        handler.postDelayed(onExpiry, pauseLeft)
+    }
+
     private fun onSettingsChanged() {
         handler.removeCallbacks(onExpiry)
         handler.removeCallbacks(recheck)
         guard.reset()
         val remaining = store.pauseRemainingMs()
-        if (remaining > 0) handler.postDelayed(onExpiry, remaining) else look()
+        if (remaining > 0) wakeAtExpiry(remaining) else look()
     }
 
     private fun isGuarding() = store.saved.value.consent == Consent.GIVEN && store.pauseRemainingMs() == 0L
@@ -98,42 +106,45 @@ class GuardService : AccessibilityService() {
         if (!isGuarding()) return
         lastLookAt = SystemClock.uptimeMillis()
         val seen = readScreen()
-        when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen)) {
-            Step.None -> Unit
+        when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
+            Step.None -> if (guard.isStuck) recheckAfter(STUCK_POLL_MS)
 
             is Step.Act -> {
-                log("act ${step.move} on ${step.target}")
-                perform(step.move, seen.sighting)
-                if (step.isFirst) {
-                    curtain.show(step.target, timeUp = isJustExpired())
-                    store.recordBlock(step.target, returned = true)
-                }
-                handler.postDelayed(recheck, Guard.SETTLE_MS + 20)
+                val done = perform(step.move, seen.look.sighting)
+                log("${step.move} on ${step.target}: $done")
+                if (step.isFirst) curtain.show(step.target, timeUp = isJustExpired(), over = seen.bounds)
+                store.recordBlock(step.target, returned = done)
+                recheckAfter(Guard.SETTLE_MS + 20)
             }
 
             is Step.GaveUp -> {
-                log("gave up ${step.target}")
+                log("gave up on ${step.target}")
                 curtain.hide()
                 store.recordBlock(step.target, returned = false)
+                recheckAfter(STUCK_POLL_MS)
             }
         }
     }
 
-    private fun readScreen(): Look {
+    private fun recheckAfter(delay: Long) {
+        handler.removeCallbacks(recheck)
+        handler.postDelayed(recheck, delay)
+    }
+
+    private class Seen(val look: Look, val bounds: Rect)
+
+    private fun readScreen(): Seen {
         val window = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
         val root = window?.root
         val target = Target.of(root?.packageName)?.takeIf { it in store.saved.value.switchedOn }
-        if (root == null || target == null) return Look(null, null)
-        val bounds = Rect().also(window::getBoundsInScreen).toBox()
-        return Look(target, detect(NodeScreen(root, target, bounds)))
+        val bounds = Rect().also { window?.getBoundsInScreen(it) }
+        if (root == null || target == null) return Seen(Look(null, null), bounds)
+        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox()))), bounds)
     }
 
-    private fun perform(move: Move, sighting: Sighting?) {
-        val done = when (move) {
-            Move.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
-            Move.HOME_TAB -> (sighting?.homeTab as? Node)?.click() == true
-        }
-        log("performed $move: $done")
+    private fun perform(move: Move, sighting: Sighting?): Boolean = when (move) {
+        Move.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
+        Move.HOME_TAB -> (sighting?.homeTab as? Node)?.click() == true
     }
 
     private fun isJustExpired() = SystemClock.elapsedRealtime() - expiredAt < EXPIRY_NOTICE_MS
@@ -145,6 +156,7 @@ class GuardService : AccessibilityService() {
     companion object {
         private const val LOOK_EVERY_MS = 150L
         private const val EXPIRY_NOTICE_MS = 2_000L
+        private const val STUCK_POLL_MS = 2_000L
 
         private val connection = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = connection

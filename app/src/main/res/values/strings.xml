@@ -1,13 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">숏스톱</string>
+    <string name="instagram">Instagram</string>
+    <string name="youtube">YouTube</string>
     <string name="service_summary">릴스와 쇼츠 화면만 막습니다</string>
     <string name="service_description">Instagram과 YouTube 화면의 구조(부품 이름, 위치, 선택된 탭)를 읽어 릴스나 쇼츠 화면인지 알아보고, 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. 다른 앱은 읽지 않습니다. 읽은 내용은 저장하지 않고 기기 밖으로 보내지 않습니다.</string>
 
+    <!-- 막힌 순간 -->
     <string name="curtain_reels">릴스는\n여기까지</string>
     <string name="curtain_shorts">쇼츠는\n여기까지</string>
     <string name="curtain_time_up">시간이\n다 됐어요</string>
     <string name="curtain_instagram_stays">Instagram은 그대로 쓸 수 있어요.</string>
     <string name="curtain_youtube_stays">YouTube는 그대로 쓸 수 있어요.</string>
     <string name="curtain_how_to_open">꼭 봐야 하면 숏스톱에서 열 수 있어요.</string>
+
+    <!-- 소개 -->
+    <string name="intro_title">릴스와 쇼츠만\n멈춥니다</string>
+    <string name="intro_body">릴스나 쇼츠 화면에 들어가면 바로 앞 화면으로 돌려보냅니다. 메시지, 피드, 일반 영상은 평소처럼 쓰세요.</string>
+    <string name="intro_next">어떻게 막는지 보기</string>
+
+    <!-- 고지 -->
+    <string name="disclosure_title">접근성 서비스로\n화면 구조를 읽습니다</string>
+    <string name="disclosure_lead">숏스톱은 Android 접근성 서비스로 Instagram과 YouTube 화면의 구조를 읽습니다. 화면을 이루는 부품의 이름과 위치, 지금 선택된 탭입니다. 두 앱을 쓰는 동안에는 숏스톱을 열지 않아도 읽습니다.</string>
+    <string name="disclosure_why_title">읽어서 하는 일</string>
+    <string name="disclosure_why">릴스나 쇼츠 화면인지 알아봅니다. 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다.</string>
+    <string name="disclosure_not_title">하지 않는 일</string>
+    <string name="disclosure_not">메시지, 댓글, 계정, 영상 내용을 쓰거나 저장하지 않습니다. 다른 앱은 읽지 않습니다. 이 앱에는 인터넷 권한이 없어 밖으로 보낼 수 없습니다.</string>
+    <string name="disclosure_keep_title">기기에 남는 것</string>
+    <string name="disclosure_keep">읽은 구조는 바로 버립니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱만 이 기기에 남습니다.</string>
+    <string name="disclosure_agree">동의하고 계속</string>
+    <string name="disclosure_decline">동의하지 않기</string>
+    <string name="disclosure_turn_off">이미 켜 둔 접근성 권한 끄러 가기</string>
+
+    <!-- 홈: 상태 -->
+    <string name="home_state_declined">아직\n막지 않아요</string>
+    <string name="home_detail_declined">화면 구조를 읽는 데 동의해야 막을 수 있습니다.</string>
+    <string name="home_state_off">막기가\n꺼져 있어요</string>
+    <string name="home_detail_off">접근성 설정의 설치된 앱(또는 다운로드한 앱)에서 숏스톱을 켜 주세요.</string>
+    <string name="home_detail_off_protected">접근성 설정에서 숏스톱을 켜 주세요. 이 기기는 고급 보호 모드가 켜져 있어 스위치가 잠겨 있을 수 있습니다.</string>
+    <string name="home_state_connecting">연결하고\n있어요</string>
+    <string name="home_detail_connecting">몇 초면 끝납니다.</string>
+    <string name="home_state_stalled">막기가\n멈췄어요</string>
+    <string name="home_detail_stalled">권한은 켜져 있는데 서비스가 응답하지 않습니다. 접근성 설정에서 숏스톱을 껐다가 다시 켜 주세요.</string>
+    <string name="home_state_no_apps">막을 앱이\n없어요</string>
+    <string name="home_detail_no_apps">Instagram이나 YouTube를 설치하면 바로 막기 시작합니다.</string>
+    <string name="home_state_nothing_on">지금은\n막지 않아요</string>
+    <string name="home_detail_nothing_on">아래에서 막을 앱을 켜세요.</string>
+    <string name="home_state_open">뒤에 다시 막아요</string>
+    <string name="open_spoken">%1$d분 %2$d초 뒤에 다시 막아요</string>
+    <string name="home_detail_open">보던 중이어도 시간이 되면 막습니다.</string>
+    <string name="home_state_guarding_both">릴스와 쇼츠를\n막고 있어요</string>
+    <string name="home_state_guarding_reels">릴스를\n막고 있어요</string>
+    <string name="home_state_guarding_shorts">쇼츠를\n막고 있어요</string>
+    <string name="home_detail_guarding">메시지, 피드, 일반 영상은 그대로입니다.</string>
+
+    <!-- 홈: 행동 -->
+    <string name="home_read_again">고지 다시 읽기</string>
+    <string name="home_turn_on">접근성 설정에서 켜기</string>
+    <string name="home_restart">접근성 설정에서 껐다 켜기</string>
+    <string name="home_switch_locked">스위치가 안 눌리나요?</string>
+    <string name="home_close_now">지금 다시 막기</string>
+    <string name="home_ask_open">잠깐 열기</string>
+    <string name="home_ask_open_note">%1$d초 기다린 뒤에 열 수 있어요</string>
+    <string name="home_help">막히지 않거나 잘못 막힐 때</string>
+    <string name="home_about">앱 정보</string>
+    <string name="row_reels">Instagram 릴스</string>
+    <string name="row_shorts">YouTube 쇼츠</string>
+    <string name="row_on">막음</string>
+    <string name="row_after_open">시간이 되면 막음</string>
+    <string name="row_will_guard">켜지면 막음</string>
+    <string name="row_off">막지 않음</string>
+    <string name="row_not_installed">설치되어 있지 않음</string>
+    <string name="last_returned">마지막으로 막은 때: %1$s, %2$s</string>
+    <string name="last_failed">%1$s에 %2$s에서 알아봤지만 돌려보내지 못했어요. 앱이 업데이트되어 구조가 바뀌었을 수 있습니다.</string>
+
+    <!-- 기다림 -->
+    <string name="wait_open_title">얼마나\n열까요?</string>
+    <string name="wait_off_reels_title">릴스 막기를\n끌까요?</string>
+    <string name="wait_off_shorts_title">쇼츠 막기를\n끌까요?</string>
+    <string name="wait_why">열거나 끄려면 기다려야 합니다. 하루 동안 할 때마다 %1$d초씩 길어지고 %2$d초를 넘지 않습니다.</string>
+    <string name="wait_minutes">%1$d분</string>
+    <string name="wait_begin">%1$d초 기다리기</string>
+    <string name="wait_begin_again">처음부터 %1$d초 기다리기</string>
+    <string name="wait_counting">이 화면에서 기다려 주세요. 나가면 처음부터 다시 셉니다.</string>
+    <string name="wait_counting_spoken">%1$d초 기다립니다. 끝나면 알려 드릴게요.</string>
+    <string name="wait_interrupted_title">화면을 떠나서\n멈췄어요</string>
+    <string name="wait_interrupted">아직 필요하면 처음부터 다시 기다려 주세요.</string>
+    <string name="wait_ready_open">이제\n열 수 있어요</string>
+    <string name="wait_ready_open_detail">%1$d분 동안 릴스와 쇼츠가 모두 열립니다.</string>
+    <string name="wait_ready_off">이제\n끌 수 있어요</string>
+    <string name="wait_ready_off_detail">다시 켤 때까지 막지 않습니다.</string>
+    <string name="wait_open">%1$d분 열기</string>
+    <string name="wait_off_reels">릴스 막기 끄기</string>
+    <string name="wait_off_shorts">쇼츠 막기 끄기</string>
+    <string name="wait_quit">그만두기</string>
+
+    <!-- 도움말 -->
+    <string name="help_title">막히지 않거나\n잘못 막힐 때</string>
+    <string name="help_locked_title">접근성 스위치가 눌리지 않아요</string>
+    <string name="help_locked">스토어 밖에서 설치한 앱은 Android가 접근성 스위치를 잠급니다. 스위치를 한 번 눌러 안내 창을 닫은 뒤, 숏스톱의 앱 정보 화면에서 오른쪽 위 메뉴를 열고 ‘제한된 설정 허용’을 고르세요. 메뉴가 없으면 스위치를 먼저 눌러 봐야 합니다.</string>
+    <string name="help_open_app_info">숏스톱의 앱 정보 화면 열기</string>
+    <string name="help_protected_title">고급 보호 모드가 켜져 있어요</string>
+    <string name="help_protected">Android 17부터 이 모드는 화면 읽기 도구가 아닌 앱의 접근성 권한을 막을 수 있습니다. 그런 경우 숏스톱은 이 기기에서 작동하지 않습니다. 보호 모드를 끄면 기기 보안이 약해지니 숏스톱 때문에 끄는 것은 권하지 않습니다.</string>
+    <string name="help_missed_title">릴스나 쇼츠가 막히지 않아요</string>
+    <string name="help_missed">접근성 설정에서 숏스톱을 껐다가 다시 켜 보세요. 그래도 막히지 않으면 Instagram이나 YouTube가 업데이트되어 화면 구조가 바뀐 것입니다. 숏스톱도 새 버전이 필요합니다.</string>
+    <string name="help_wrong_title">다른 화면까지 막혀요</string>
+    <string name="help_wrong">접근성 설정에서 숏스톱을 끄면 기다리지 않고 바로 멈춥니다.</string>
+    <string name="open_accessibility">접근성 설정 열기</string>
+    <string name="help_limits_title">막지 못하는 곳</string>
+    <string name="help_limits">브라우저에서 여는 릴스와 쇼츠, Instagram Lite, 피드 안에서 바로 재생되는 짧은 영상은 막지 않습니다. 친구가 메시지로 보낸 릴스는 막습니다. 넘기면 다음 릴스가 이어지기 때문입니다.</string>
+
+    <!-- 앱 정보 -->
+    <string name="about_title">앱 정보</string>
+    <string name="about_data_title">개인정보</string>
+    <string name="about_data">인터넷 권한도, 계정도, 광고도 없습니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱을 이 기기에만 저장하고 백업에서도 뺍니다. 앱을 지우면 함께 사라집니다.</string>
+    <string name="about_disclosure">접근성 고지 읽기</string>
+    <string name="about_off_title">완전히 끄기</string>
+    <string name="about_off">접근성 설정에서 숏스톱을 끄면 바로 멈추고 아무 화면도 읽지 않습니다.</string>
+    <string name="about_license_title">글꼴과 라이브러리</string>
+    <string name="about_license">글꼴은 SIL Open Font License 1.1, AndroidX와 Kotlin 라이브러리는 Apache License 2.0을 따릅니다. Instagram과 YouTube는 각 회사의 상표이며 이 앱과 관계가 없습니다.</string>
+    <string name="about_license_display">Black Han Sans</string>
+    <string name="about_license_body">IBM Plex Sans KR</string>
+    <string name="about_license_show">라이선스 전문 보기</string>
+    <string name="about_license_hide">라이선스 접기</string>
+    <string name="about_version">버전 %1$s</string>
+    <string name="back_home">돌아가기</string>
 </resources>

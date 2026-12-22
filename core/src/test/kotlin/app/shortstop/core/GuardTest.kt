@@ -5,6 +5,8 @@ import app.shortstop.core.Move.HOME_TAB
 import app.shortstop.core.Target.INSTAGRAM
 import app.shortstop.core.Target.YOUTUBE
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardTest {
@@ -50,7 +52,9 @@ class GuardTest {
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = false), look(shorts()))
         assertEquals(Step.GaveUp(YOUTUBE), look(shorts()))
         repeat(5) { assertEquals(Step.None, look(shorts())) }
-        look(normal)
+        assertTrue(guard.isStuck)
+        look(otherApp)
+        assertFalse(guard.isStuck)
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
     }
 
