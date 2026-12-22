@@ -117,7 +117,7 @@ class Guard {
             state = State.Stuck(target)
             return Step.GaveUp(target)
         }
-        if (move == Move.BACK && done.isEmpty() && !held && sighting.homeTab != null) {
+        if (move == Move.BACK && done.isEmpty() && !held) {
             state = State.Noticed(target, now)
             return Step.Hold
         }
@@ -135,7 +135,8 @@ class Guard {
         const val SETTLE_MS = 700L
 
         /**
-         * 앱에 돌아올 때 화면 내용이 [onEnter]보다 0.1초쯤 먼저 온다. 뒤로 가기는 되돌릴 수 없으므로
+         * 앱에 돌아올 때 화면 내용이 [onEnter]보다 0.1초쯤 먼저 오고, 앱이 켜질 때는 릴스가 하단 탭보다
+         * 먼저 나타나기도 한다. 뒤로 가기는 되돌릴 수 없으므로
          * 첫 행동이 뒤로 가기면 이만큼 기다렸다가 정한다.
          */
         const val HOLD_MS = 300L

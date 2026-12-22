@@ -122,12 +122,28 @@ class GuardTest {
     }
 
     @Test
+    fun `행동하고 충분히 지난 뒤 들어오면 이전 시도를 잇지 않는다`() {
+        val tab = shorts(inTab = true)
+        look(tab)
+        guard.onEnter(now + Guard.SETTLE_MS - 1)
+        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = false), look(tab))
+        guard.onEnter(now + Guard.SETTLE_MS)
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(tab))
+    }
+
+    @Test
     fun `행동으로 창이 바뀐 것은 다시 들어온 것이 아니므로 되풀이하지 않고 포기한다`() {
         repeat(3) {
             look(shorts())
             guard.onEnter(now)
         }
         assertEquals(Step.GaveUp(YOUTUBE), look(shorts()))
+    }
+
+    @Test
+    fun `켜지는 중에 하단 탭이 늦게 나타나도 뒤로 가지 않는다`() {
+        assertEquals(Step.Hold, lookOnce(shorts(window = 7, homeTab = false), after = 1))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(window = 7), after = Guard.HOLD_MS))
     }
 
     @Test

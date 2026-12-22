@@ -76,7 +76,7 @@
 | 키보드 초점 테두리가 글자에 붙는다 | 줄 바깥에 그린다 |
 | 고지의 "다른 앱은 읽지 않습니다"가 정확하지 않다 | 앞에 있는 앱의 이름은 확인한다고 쓴다 |
 
-자동 테스트: `./gradlew test lint assembleDebug` 통과(core 28개), `:app:connectedDebugAndroidTest` 25개 통과.
+자동 테스트: `./gradlew test lint assembleDebug` 통과(core 32개), `:app:connectedDebugAndroidTest` 25개 통과.
 
 ## 확인하지 못한 것
 
