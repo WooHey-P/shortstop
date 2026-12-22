@@ -4,7 +4,7 @@
     <string name="instagram">Instagram</string>
     <string name="youtube">YouTube</string>
     <string name="service_summary">릴스와 쇼츠 화면만 막습니다</string>
-    <string name="service_description">Instagram과 YouTube 화면의 구조(부품 이름, 위치, 선택된 탭)를 읽어 릴스나 쇼츠 화면인지 알아보고, 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. 다른 앱은 읽지 않습니다. 읽은 내용은 저장하지 않고 기기 밖으로 보내지 않습니다.</string>
+    <string name="service_description">Instagram과 YouTube 화면의 구조(부품 이름, 위치, 선택된 탭)를 읽어 릴스나 쇼츠 화면인지 알아보고, 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. 다른 앱은 이름만 확인합니다. 읽은 내용은 저장하지 않고 기기 밖으로 보내지 않습니다.</string>
 
     <!-- 막힌 순간 -->
     <string name="curtain_reels">릴스는\n여기까지</string>
@@ -25,7 +25,7 @@
     <string name="disclosure_why_title">읽어서 하는 일</string>
     <string name="disclosure_why">릴스나 쇼츠 화면인지 알아봅니다. 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다.</string>
     <string name="disclosure_not_title">하지 않는 일</string>
-    <string name="disclosure_not">메시지, 댓글, 계정, 영상 내용을 쓰거나 저장하지 않습니다. 다른 앱은 읽지 않습니다. 이 앱에는 인터넷 권한이 없어 밖으로 보낼 수 없습니다.</string>
+    <string name="disclosure_not">메시지, 댓글, 계정, 영상 내용을 쓰거나 저장하지 않습니다. 다른 앱은 지금 앞에 있는지 이름만 확인하고 화면은 읽지 않습니다. 이 앱에는 인터넷 권한이 없어 밖으로 보낼 수 없습니다.</string>
     <string name="disclosure_keep_title">기기에 남는 것</string>
     <string name="disclosure_keep">읽은 구조는 바로 버립니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱만 이 기기에 남습니다.</string>
     <string name="disclosure_agree">동의하고 계속</string>

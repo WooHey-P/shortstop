@@ -72,31 +72,39 @@ class Curtain(private val service: AccessibilityService) {
 
     private fun visibleMs(): Long {
         val base = if (accessibility.isTouchExplorationEnabled) TALKBACK_MS else SHOW_MS
-        val content = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
-        return accessibility.getRecommendedTimeoutMillis(base, content).toLong()
+        // 눌러야 할 것이 없으므로 읽는 시간만 따른다. 조작 시간까지 따르면 TalkBack에서 10초 동안 앱을 가린다.
+        return accessibility.getRecommendedTimeoutMillis(base, AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
     }
 
-    /** 분할 화면에서 옆 앱까지 가리지 않도록 막는 창만 덮는다. */
+    /**
+     * 분할 화면에서 옆 앱까지 가리지 않도록 막는 창만 덮는다. 앱이 열리는 애니메이션 중에는 창 좌표가
+     * 밀려 있으므로, 화면을 거의 다 쓰는 창이면 좌표 대신 화면 전체를 덮는다.
+     */
     @SuppressLint("RtlHardcoded") // 창 위치가 절대 좌표라 언어 방향과 상관없다.
-    private fun layoutParams(windowTitle: CharSequence, over: Rect) = WindowManager.LayoutParams(
-        over.width(),
-        over.height(),
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        // 초점을 가져오지 않아야 뒤로 가기가 원래 앱에 간다.
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        title = windowTitle
-        gravity = Gravity.TOP or Gravity.LEFT
-        x = over.left
-        y = over.top
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            fitInsetsTypes = 0
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        } else {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    private fun layoutParams(windowTitle: CharSequence, over: Rect): WindowManager.LayoutParams {
+        val display = service.resources.displayMetrics
+        val isFullWidth = over.width() > display.widthPixels * 3 / 4
+        val isFullHeight = over.height() > display.heightPixels * 3 / 4
+        return WindowManager.LayoutParams(
+            if (isFullWidth) WindowManager.LayoutParams.MATCH_PARENT else over.width(),
+            if (isFullHeight) WindowManager.LayoutParams.MATCH_PARENT else over.height(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            // 초점을 가져오지 않아야 뒤로 가기가 원래 앱에 간다.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            title = windowTitle
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = if (isFullWidth) 0 else over.left
+            y = if (isFullHeight) 0 else over.top
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
     }
 

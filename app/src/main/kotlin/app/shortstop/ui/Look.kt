@@ -31,8 +31,13 @@ private val Night = Color(0xFF0E1613)
 private val Ink = Color(0xFF14201A)
 
 /** 바탕과 그 위에 놓이는 것들의 색. 화면마다 하나만 쓴다. */
-data class Ground(val base: Color, val ink: Color, val line: Color, val ball: Color) {
-    val quiet get() = ink.copy(alpha = 0.78f)
+data class Ground(
+    val base: Color,
+    val ink: Color,
+    val line: Color,
+    val ball: Color,
+    val quiet: Color = ink.copy(alpha = 0.78f),
+) {
     val rule get() = ink.copy(alpha = 0.22f)
     val isDark get() = ink == Chalk
 }
@@ -44,7 +49,8 @@ fun groundFor(mood: Mood): Ground {
     val dark = isSystemInDarkTheme()
     return when (mood) {
         Mood.GUARDING -> Ground(if (dark) FieldNight else Field, Chalk, Chalk, Clay)
-        Mood.OPEN -> if (dark) Ground(ClayNight, Chalk, Chalk, Chalk) else Ground(Clay, Ink, Chalk, Ink)
+        // 흙색 위의 먹은 4.8:1이라 더 흐리게 하면 4.5:1 아래로 내려간다.
+        Mood.OPEN -> if (dark) Ground(ClayNight, Chalk, Chalk, Chalk) else Ground(Clay, Ink, Chalk, Ink, quiet = Ink)
         Mood.BLANK -> if (dark) Ground(Night, Chalk, Chalk, Clay) else Ground(Chalk, Ink, Ink, Clay)
     }
 }

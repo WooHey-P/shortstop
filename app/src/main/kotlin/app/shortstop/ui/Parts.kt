@@ -31,10 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,6 +52,16 @@ import androidx.compose.ui.unit.dp
 import app.shortstop.R
 
 private val Corner = RoundedCornerShape(3.dp)
+
+/** 글자에 붙지 않도록 줄 바깥 여백에 그린다. */
+private fun Modifier.focusRing(focused: Boolean, color: Color) = if (!focused) {
+    this
+} else {
+    drawBehind {
+        val out = 10.dp.toPx()
+        drawRoundRect(color, Offset(-out, 0f), Size(size.width + out * 2, size.height), CornerRadius(3.dp.toPx()), Stroke(3.dp.toPx()))
+    }
+}
 
 enum class Ball { FALLING, RESTING, PASSED }
 
@@ -129,7 +142,7 @@ fun LinkRow(text: String, onClick: () -> Unit, note: String? = null) {
         Modifier
             .fillMaxWidth()
             .alpha(if (pressed) 0.6f else 1f)
-            .then(if (focused) Modifier.border(3.dp, LocalGround.current.ball, Corner) else Modifier)
+            .focusRing(focused, LocalGround.current.ball)
             .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(vertical = 14.dp),
@@ -160,7 +173,7 @@ fun StopSwitchRow(name: String, on: Boolean, onWord: Int, installed: Boolean, en
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (focused) Modifier.border(3.dp, ground.ball, Corner) else Modifier)
+            .focusRing(focused, ground.ball)
             .toggleable(on && installed, touches, indication = null, enabled = installed && enabled, role = Role.Switch, onValueChange = onToggle)
             .semantics { stateDescription = word }
             .heightIn(min = 72.dp)
