@@ -39,6 +39,7 @@ jobs:
         with:
           api-level: 29
           arch: x86_64
+          profile: pixel_3a
           script: ./gradlew :fixture:installDebug :app:connectedDebugAndroidTest || { adb logcat -d -v time -s Shortstop:D TestRunner:I | tail -120; exit 1; }
       - name: 실패한 테스트 보기
         if: failure()
