@@ -1,0 +1,53 @@
+package app.shortstop.core
+
+import app.shortstop.core.Target.INSTAGRAM
+import app.shortstop.core.Target.YOUTUBE
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class HomeStateTest {
+    private val ok = Facts(
+        consent = Consent.GIVEN,
+        service = Service.CONNECTED,
+        advancedProtection = false,
+        installed = setOf(INSTAGRAM, YOUTUBE),
+        switchedOn = setOf(INSTAGRAM, YOUTUBE),
+        pauseRemainingMs = 0,
+    )
+
+    @Test
+    fun `상태마다 설계서의 홈이 나온다`() {
+        val table = listOf(
+            ok.copy(consent = Consent.UNANSWERED) to HomeState.Intro,
+            ok.copy(consent = Consent.DECLINED) to HomeState.Declined,
+            ok.copy(service = Service.OFF, advancedProtection = true) to HomeState.ServiceOff(true),
+            ok.copy(service = Service.OFF) to HomeState.ServiceOff(false),
+            ok.copy(service = Service.CONNECTING) to HomeState.Connecting,
+            ok.copy(service = Service.STALLED) to HomeState.Stalled,
+            ok.copy(installed = emptySet()) to HomeState.NoApps,
+            ok.copy(switchedOn = emptySet()) to HomeState.NothingOn,
+            ok.copy(installed = setOf(YOUTUBE), switchedOn = setOf(INSTAGRAM)) to HomeState.NothingOn,
+            ok.copy(pauseRemainingMs = 1) to HomeState.Open(1),
+            ok to HomeState.Guarding(setOf(INSTAGRAM, YOUTUBE)),
+            ok.copy(installed = setOf(YOUTUBE)) to HomeState.Guarding(setOf(YOUTUBE)),
+            ok.copy(advancedProtection = true) to HomeState.Guarding(setOf(INSTAGRAM, YOUTUBE)),
+        )
+        table.forEach { (facts, expected) -> assertEquals(expected, homeState(facts)) }
+    }
+
+    @Test
+    fun `여러 문제가 겹치면 먼저 풀어야 할 것을 보여 준다`() {
+        val broken = Facts(Consent.UNANSWERED, Service.OFF, false, emptySet(), emptySet(), 60_000)
+        assertEquals(HomeState.Intro, homeState(broken))
+        assertEquals(HomeState.ServiceOff(false), homeState(broken.copy(consent = Consent.GIVEN)))
+        assertEquals(HomeState.NoApps, homeState(broken.copy(consent = Consent.GIVEN, service = Service.CONNECTED)))
+    }
+
+    @Test
+    fun `막고 있을 때만 끄기 전에 기다린다`() {
+        assertEquals(SwitchOff.AFTER_WAIT, switchOffRule(HomeState.Guarding(setOf(YOUTUBE))))
+        assertEquals(SwitchOff.AFTER_WAIT, switchOffRule(HomeState.Open(1)))
+        assertEquals(SwitchOff.NOW, switchOffRule(HomeState.ServiceOff(false)))
+        assertEquals(SwitchOff.UNAVAILABLE, switchOffRule(HomeState.Declined))
+    }
+}
