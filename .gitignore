@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.env*
+*.log
+*.jks
+*.keystore
+keystore.properties
+.claude/
