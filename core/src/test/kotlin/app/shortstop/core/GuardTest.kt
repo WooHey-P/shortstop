@@ -101,16 +101,33 @@ class GuardTest {
     @Test
     fun `앱에 다시 들어오자마자 숏폼이면 전에 본 화면을 믿지 않고 홈 탭을 먼저 누른다`() {
         look(normal)
-        guard.onEnter()
+        guard.onEnter(now)
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
     }
 
     @Test
     fun `들어왔다는 신호가 화면보다 조금 늦게 와도 뒤로 가지 않는다`() {
         assertEquals(Step.Hold, lookOnce(shorts(), after = 1))
-        guard.onEnter()
+        guard.onEnter(now)
         assertEquals(Step.None, lookOnce(shorts(), after = Guard.HOLD_MS - 1))
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(), after = 1))
+    }
+
+    @Test
+    fun `포기한 뒤 바로 다시 들어오면 처음부터 막는다`() {
+        repeat(4) { look(shorts()) }
+        assertTrue(guard.isBusy)
+        guard.onEnter(now)
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts(), after = 1))
+    }
+
+    @Test
+    fun `행동으로 창이 바뀐 것은 다시 들어온 것이 아니므로 되풀이하지 않고 포기한다`() {
+        repeat(3) {
+            look(shorts())
+            guard.onEnter(now)
+        }
+        assertEquals(Step.GaveUp(YOUTUBE), look(shorts()))
     }
 
     @Test

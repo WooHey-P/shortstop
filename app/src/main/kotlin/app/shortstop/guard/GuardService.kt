@@ -55,8 +55,12 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.isWindowFocused) guard.onEnter()
         if (store.saved.value.consent != Consent.GIVEN) return
+        if (event.isWindowFocused) {
+            guard.onEnter(SystemClock.elapsedRealtime())
+            // 창 목록이 아직 바뀌기 전일 수 있다. 화면이 멈춰 있으면 다음 이벤트가 없으므로 한 번 더 본다.
+            recheckWithin(Guard.SETTLE_MS)
+        }
         val pauseLeft = store.pauseRemainingMs()
         if (pauseLeft > 0) return wakeAtExpiry(pauseLeft)
         val wait = lastLookAt + LOOK_EVERY_MS - SystemClock.uptimeMillis()

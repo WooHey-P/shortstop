@@ -56,8 +56,18 @@ class Guard {
         state = State.Idle
     }
 
-    /** 앱에 새로 들어왔다. 다녀온 사이 화면이 바뀌었을 수 있으므로 전에 본 것을 믿지 않는다. */
-    fun onEnter() = wayBack.clear()
+    /**
+     * 앱에 새로 들어왔다. 다녀온 사이 화면이 바뀌었을 수 있으므로 전에 본 것과 하던 시도를 버린다.
+     * 행동한 직후라면 그 행동으로 창이 바뀐 것이라 시도는 이어 간다. 버리면 끝없이 되풀이할 수 있다.
+     */
+    fun onEnter(now: Long) {
+        wayBack.clear()
+        when (val current = state) {
+            is State.Stuck -> state = State.Idle
+            is State.Returning -> if (now - current.actedAt >= SETTLE_MS) state = State.Idle
+            is State.Noticed, State.Idle -> Unit
+        }
+    }
 
     fun onLook(now: Long, look: Look): Step {
         if (look.target != null && look.sighting == null) wayBack[look.target] = look.windowId
