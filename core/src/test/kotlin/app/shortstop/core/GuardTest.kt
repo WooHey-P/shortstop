@@ -62,7 +62,7 @@ class GuardTest {
         assertTrue(guard.isBusy)
         look(otherApp)
         assertFalse(guard.isBusy)
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
     }
 
     @Test
@@ -90,6 +90,12 @@ class GuardTest {
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(firstScreen))
         look(Look(YOUTUBE, null, 7))
         assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts(window = 8, homeTab = false)))
+    }
+
+    @Test
+    fun `일반 화면을 본 지 오래됐으면 그사이 화면이 바뀌었을 수 있어 홈 탭을 먼저 누른다`() {
+        look(normal)
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts(), after = Guard.WAY_BACK_MS + 1))
     }
 
     @Test

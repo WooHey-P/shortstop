@@ -39,10 +39,12 @@ class Guard {
     private var state: State = State.Idle
 
     /**
-     * 숏폼이 아닌 화면을 본 적이 있는 창. 여기서는 뒤로 갈 곳이 있다. 앱을 열자마자 숏폼이면 뒤로 가기가
-     * 앱을 닫으므로 홈 탭을 먼저 누른다.
+     * 숏폼이 아닌 화면을 마지막으로 본 창과 때. 방금 본 창이면 뒤로 갈 곳이 있다. 앱을 열자마자 숏폼이거나
+     * 다른 앱에 다녀온 사이 화면이 바뀌었으면 뒤로 가기가 앱을 닫을 수 있어 홈 탭을 먼저 누른다.
      */
-    private val windowsWithWayBack = mutableMapOf<Target, Int>()
+    private val wayBack = mutableMapOf<Target, Seen>()
+
+    private data class Seen(val windowId: Int, val at: Long)
 
     /** 돌려보내는 중이거나 포기한 상태. 이벤트가 없어도 호출하는 쪽이 다시 봐야 한다. */
     val isBusy get() = state != State.Idle
@@ -52,7 +54,8 @@ class Guard {
     }
 
     fun onLook(now: Long, look: Look): Step {
-        if (look.target != null && look.sighting == null) windowsWithWayBack[look.target] = look.windowId
+        if (look.target == null) wayBack.clear()
+        if (look.target != null && look.sighting == null) wayBack[look.target] = Seen(look.windowId, now)
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
         if (look.target != null && state.target != null && look.target != state.target) {
             val ended = finish(look)
@@ -77,7 +80,7 @@ class Guard {
         val last = state
         state = State.Idle
         if (last !is State.Returning) return Step.None
-        if (last.done.last() == Move.BACK && look.target != last.target) windowsWithWayBack -= last.target
+        if (last.done.last() == Move.BACK && look.target != last.target) wayBack -= last.target
         return Step.Returned(last.target)
     }
 
@@ -86,7 +89,7 @@ class Guard {
     private fun act(now: Long, look: Look, done: List<Move>): Step {
         val target = checkNotNull(look.target)
         val sighting = checkNotNull(look.sighting)
-        val tabFirst = sighting.inShortTab || (done.isEmpty() && windowsWithWayBack[target] != look.windowId) || done.firstOrNull() == Move.HOME_TAB
+        val tabFirst = sighting.inShortTab || (done.isEmpty() && !hasWayBack(now, target, look.windowId)) || done.firstOrNull() == Move.HOME_TAB
         val plan = if (tabFirst) TAB_FIRST else BACK_FIRST
         val move = plan.remaining(done).firstOrNull { it == Move.BACK || sighting.homeTab != null }
         if (move == null) {
@@ -97,6 +100,9 @@ class Guard {
         return Step.Act(target, move, isFirst = done.isEmpty())
     }
 
+    private fun hasWayBack(now: Long, target: Target, windowId: Int) =
+        wayBack[target]?.let { it.windowId == windowId && now - it.at <= WAY_BACK_MS } == true
+
     private fun List<Move>.remaining(done: List<Move>): List<Move> {
         val left = toMutableList()
         done.forEach { left.remove(it) }
@@ -105,6 +111,7 @@ class Guard {
 
     companion object {
         const val SETTLE_MS = 700L
+        const val WAY_BACK_MS = 3_000L
 
         // 뒤로 가기가 두 번인 것은 댓글 창이 열려 있으면 첫 번째가 그것만 닫기 때문이다.
         private val BACK_FIRST = listOf(Move.BACK, Move.HOME_TAB, Move.BACK)

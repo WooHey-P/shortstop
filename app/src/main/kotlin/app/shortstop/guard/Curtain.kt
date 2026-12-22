@@ -34,6 +34,9 @@ class Curtain(private val service: AccessibilityService) {
     private val handler = Handler(Looper.getMainLooper())
     private var view: CurtainView? = null
     private var target: Target? = null
+
+    /** 분할 화면에서 막이 덮은 자리. 화면 전체를 덮었으면 null. */
+    private var splitArea: Rect? = null
     private var shownAt = 0L
     val isShown get() = view != null
 
@@ -44,13 +47,15 @@ class Curtain(private val service: AccessibilityService) {
         runCatching { windowManager.addView(next, layoutParams(next.title, over, isSplit)) }.onFailure { return }
         view = next
         this.target = target
+        splitArea = over.takeIf { isSplit }
         shownAt = SystemClock.uptimeMillis()
         next.play()
         handler.postDelayed(::hide, visibleMs())
     }
 
-    /** 접근성 설정으로 오래 떠 있을 때, 다른 앱으로 옮겨 간 사람을 가로막지 않는다. */
-    fun keepOnlyOver(packageName: String) {
+    /** 접근성 설정으로 오래 떠 있을 때, 다른 앱으로 옮겨 가거나 창 크기를 바꾼 사람을 가로막지 않는다. */
+    fun keepOnlyOver(packageName: String, bounds: Rect, isSplit: Boolean) {
+        if (packageName == target?.packageName && splitArea != bounds.takeIf { isSplit }) return hide()
         if (packageName != target?.packageName && SystemClock.uptimeMillis() - shownAt >= SHOW_MS) hide()
     }
 

@@ -109,7 +109,8 @@ class GuardService : AccessibilityService() {
         // 못 읽은 것은 떠난 증거가 아니다. 하던 일이 있으면 조금 뒤에 다시 읽는다.
         val seen = readScreen() ?: return if (guard.isBusy) recheckWithin(UNREADABLE_RETRY_MS) else Unit
         when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
-            Step.None -> if (guard.isBusy || isTargetBesideUs()) recheckWithin(POLL_MS)
+            // 가만히 보는 중인지 다른 앱에 다녀왔는지 이벤트로는 알 수 없어, 대상 앱이 앞에 있는 동안 가끔 본다.
+            Step.None -> if (guard.isBusy || seen.look.target != null || isTargetBesideUs()) recheckWithin(POLL_MS)
 
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
@@ -129,7 +130,7 @@ class GuardService : AccessibilityService() {
         }
         // 다른 앱의 이벤트는 오지 않으므로 막이 떠 있는 동안은 떠났는지 직접 본다.
         if (curtain.isShown) {
-            curtain.keepOnlyOver(seen.packageName)
+            curtain.keepOnlyOver(seen.packageName, seen.bounds, isSplit())
             recheckWithin(Guard.SETTLE_MS)
         }
     }
