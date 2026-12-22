@@ -5,6 +5,9 @@ enum class Move { BACK, HOME_TAB }
 sealed interface Step {
     data object None : Step
 
+    /** [Guard.HOLD_MS] 뒤에 새 화면으로 다시 부른다. 아직 아무것도 하지 않는다. */
+    data object Hold : Step
+
     /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. */
     data class Act(val target: Target, val move: Move, val isFirst: Boolean) : Step
 
@@ -31,6 +34,8 @@ class Guard {
             override val target = null
         }
 
+        data class Noticed(override val target: Target, val at: Long) : State
+
         data class Returning(override val target: Target, val done: List<Move>, val actedAt: Long) : State
 
         data class Stuck(override val target: Target) : State
@@ -39,12 +44,10 @@ class Guard {
     private var state: State = State.Idle
 
     /**
-     * 숏폼이 아닌 화면을 마지막으로 본 창과 때. 방금 본 창이면 뒤로 갈 곳이 있다. 앱을 열자마자 숏폼이거나
-     * 다른 앱에 다녀온 사이 화면이 바뀌었으면 뒤로 가기가 앱을 닫을 수 있어 홈 탭을 먼저 누른다.
+     * 앱에 들어온 뒤로 숏폼이 아닌 화면을 본 창. 여기서는 뒤로 갈 곳이 있다. 들어오자마자 숏폼이면
+     * 뒤로 가기가 앱을 닫을 수 있어 홈 탭을 먼저 누른다.
      */
-    private val wayBack = mutableMapOf<Target, Seen>()
-
-    private data class Seen(val windowId: Int, val at: Long)
+    private val wayBack = mutableMapOf<Target, Int>()
 
     /** 돌려보내는 중이거나 포기한 상태. 이벤트가 없어도 호출하는 쪽이 다시 봐야 한다. */
     val isBusy get() = state != State.Idle
@@ -53,9 +56,11 @@ class Guard {
         state = State.Idle
     }
 
+    /** 앱에 새로 들어왔다. 다녀온 사이 화면이 바뀌었을 수 있으므로 전에 본 것을 믿지 않는다. */
+    fun onEnter() = wayBack.clear()
+
     fun onLook(now: Long, look: Look): Step {
-        if (look.target == null) wayBack.clear()
-        if (look.target != null && look.sighting == null) wayBack[look.target] = Seen(look.windowId, now)
+        if (look.target != null && look.sighting == null) wayBack[look.target] = look.windowId
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
         if (look.target != null && state.target != null && look.target != state.target) {
             val ended = finish(look)
@@ -63,6 +68,12 @@ class Guard {
         }
         return when (val current = state) {
             State.Idle -> if (look.isShortForm) act(now, look, done = emptyList()) else Step.None
+
+            is State.Noticed -> when {
+                !look.isShortForm -> finish(look)
+                now - current.at < HOLD_MS -> Step.None
+                else -> act(now, look, done = emptyList(), held = true)
+            }
 
             is State.Stuck -> if (look.isShortForm) Step.None else finish(look)
 
@@ -86,22 +97,23 @@ class Guard {
 
     private val Look.isShortForm get() = target != null && sighting != null
 
-    private fun act(now: Long, look: Look, done: List<Move>): Step {
+    private fun act(now: Long, look: Look, done: List<Move>, held: Boolean = false): Step {
         val target = checkNotNull(look.target)
         val sighting = checkNotNull(look.sighting)
-        val tabFirst = sighting.inShortTab || (done.isEmpty() && !hasWayBack(now, target, look.windowId)) || done.firstOrNull() == Move.HOME_TAB
+        val tabFirst = sighting.inShortTab || (done.isEmpty() && wayBack[target] != look.windowId) || done.firstOrNull() == Move.HOME_TAB
         val plan = if (tabFirst) TAB_FIRST else BACK_FIRST
         val move = plan.remaining(done).firstOrNull { it == Move.BACK || sighting.homeTab != null }
         if (move == null) {
             state = State.Stuck(target)
             return Step.GaveUp(target)
         }
+        if (move == Move.BACK && done.isEmpty() && !held && sighting.homeTab != null) {
+            state = State.Noticed(target, now)
+            return Step.Hold
+        }
         state = State.Returning(target, done + move, now)
         return Step.Act(target, move, isFirst = done.isEmpty())
     }
-
-    private fun hasWayBack(now: Long, target: Target, windowId: Int) =
-        wayBack[target]?.let { it.windowId == windowId && now - it.at <= WAY_BACK_MS } == true
 
     private fun List<Move>.remaining(done: List<Move>): List<Move> {
         val left = toMutableList()
@@ -111,7 +123,12 @@ class Guard {
 
     companion object {
         const val SETTLE_MS = 700L
-        const val WAY_BACK_MS = 3_000L
+
+        /**
+         * 앱에 돌아올 때 화면 내용이 [onEnter]보다 0.1초쯤 먼저 온다. 뒤로 가기는 되돌릴 수 없으므로
+         * 첫 행동이 뒤로 가기면 이만큼 기다렸다가 정한다.
+         */
+        const val HOLD_MS = 300L
 
         // 뒤로 가기가 두 번인 것은 댓글 창이 열려 있으면 첫 번째가 그것만 닫기 때문이다.
         private val BACK_FIRST = listOf(Move.BACK, Move.HOME_TAB, Move.BACK)

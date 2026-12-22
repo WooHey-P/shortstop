@@ -26,9 +26,15 @@ class GuardTest {
         Target.entries.forEach { look(Look(it, null, it.ordinal)) }
     }
 
-    private fun look(look: Look, after: Long = Guard.SETTLE_MS): Step {
+    private fun lookOnce(look: Look, after: Long): Step {
         now += after
         return guard.onLook(now, look)
+    }
+
+    /** 기다리라고 하면 기다렸다가 다시 본다. */
+    private fun look(look: Look, after: Long = Guard.SETTLE_MS): Step {
+        val step = lookOnce(look, after)
+        return if (step == Step.Hold) lookOnce(look, Guard.HOLD_MS) else step
     }
 
     @Test
@@ -62,7 +68,7 @@ class GuardTest {
         assertTrue(guard.isBusy)
         look(otherApp)
         assertFalse(guard.isBusy)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
     }
 
     @Test
@@ -93,9 +99,25 @@ class GuardTest {
     }
 
     @Test
-    fun `일반 화면을 본 지 오래됐으면 그사이 화면이 바뀌었을 수 있어 홈 탭을 먼저 누른다`() {
+    fun `앱에 다시 들어오자마자 숏폼이면 전에 본 화면을 믿지 않고 홈 탭을 먼저 누른다`() {
         look(normal)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts(), after = Guard.WAY_BACK_MS + 1))
+        guard.onEnter()
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+    }
+
+    @Test
+    fun `들어왔다는 신호가 화면보다 조금 늦게 와도 뒤로 가지 않는다`() {
+        assertEquals(Step.Hold, lookOnce(shorts(), after = 1))
+        guard.onEnter()
+        assertEquals(Step.None, lookOnce(shorts(), after = Guard.HOLD_MS - 1))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(), after = 1))
+    }
+
+    @Test
+    fun `기다리는 사이 숏폼이 사라지면 아무것도 하지 않는다`() {
+        assertEquals(Step.Hold, lookOnce(shorts(), after = 1))
+        assertEquals(Step.None, lookOnce(normal, after = 100))
+        assertFalse(guard.isBusy)
     }
 
     @Test

@@ -7,7 +7,6 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shortstop.core.Consent
-import app.shortstop.core.Guard
 import app.shortstop.core.Target
 import app.shortstop.guard.GuardService
 import org.junit.After
@@ -73,7 +72,6 @@ class GuardServiceTest {
     fun 쓰던_앱에_릴스로_다시_들어와도_앱을_닫지_않는다() {
         launch()
         shell("input keyevent KEYCODE_HOME")
-        SystemClock.sleep(Guard.WAY_BACK_MS + 500)
         launch("--es start clips --ez hideSelected true")
         waitUntil("피드") { isOn("open_feed_reel") }
         SystemClock.sleep(SETTLED)
@@ -89,7 +87,7 @@ class GuardServiceTest {
         tap("direct_tab")
         tap("open_thread")
         // 이벤트 없이 오래 머물러도 열었던 자리를 잊지 않는다.
-        SystemClock.sleep(Guard.WAY_BACK_MS + 1_000)
+        SystemClock.sleep(3_000)
         tap("open_dm_reel")
         waitUntil("대화") { isOn("open_dm_reel") }
     }

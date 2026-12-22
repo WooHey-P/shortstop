@@ -55,6 +55,7 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.isWindowFocused) guard.onEnter()
         if (store.saved.value.consent != Consent.GIVEN) return
         val pauseLeft = store.pauseRemainingMs()
         if (pauseLeft > 0) return wakeAtExpiry(pauseLeft)
@@ -109,8 +110,9 @@ class GuardService : AccessibilityService() {
         // 못 읽은 것은 떠난 증거가 아니다. 하던 일이 있으면 조금 뒤에 다시 읽는다.
         val seen = readScreen() ?: return if (guard.isBusy) recheckWithin(UNREADABLE_RETRY_MS) else Unit
         when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
-            // 가만히 보는 중인지 다른 앱에 다녀왔는지 이벤트로는 알 수 없어, 대상 앱이 앞에 있는 동안 가끔 본다.
-            Step.None -> if (guard.isBusy || seen.look.target != null || isTargetBesideUs()) recheckWithin(POLL_MS)
+            Step.None -> if (guard.isBusy) recheckWithin(POLL_MS)
+
+            Step.Hold -> recheckAfter(Guard.HOLD_MS)
 
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
@@ -160,10 +162,9 @@ class GuardService : AccessibilityService() {
 
     private fun isSplit() = windows.any { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }
 
-    /** 분할 화면에서 초점만 옮겨 오면 이벤트가 없을 수 있다. 옆에 대상 앱이 있는 동안만 가끔 본다. */
-    private fun isTargetBesideUs() = isSplit() && windows.any {
-        it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isFocused && guarded(it.root?.packageName) != null
-    }
+    /** 창이 초점을 얻으면 변경 종류 없이 온다. 앱 안에서 화면이 바뀌면 종류(창 제목, 나타남)가 붙는다. */
+    private val AccessibilityEvent.isWindowFocused
+        get() = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && contentChangeTypes == 0
 
     private fun perform(move: Move, sighting: Sighting?): Boolean = when (move) {
         Move.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
