@@ -220,7 +220,7 @@ class GuardServiceTest {
     private fun isSounding(): Boolean {
         val uid = appContext.packageManager.getPackageUid(INSTAGRAM, 0)
         return shell("dumpsys audio").lines().any {
-            "AudioPlaybackConfiguration" in it && "u/pid:$uid/" in it && "state:started" in it && !Regex("mutedState:(?!none)").containsMatchIn(it)
+            "u/pid:$uid/" in it && "state:started" in it && !Regex("mutedState:(?!none)").containsMatchIn(it)
         }
     }
 
