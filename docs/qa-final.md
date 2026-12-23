@@ -121,7 +121,7 @@
 
 자동 테스트(0.1.1): `./gradlew test lint assembleDebug` 통과(core 32개), 계측 테스트 28개 통과(로컬 Android 17, CI Android 10).
 
-자동 테스트(0.2.0): `./gradlew test lint assembleDebug assembleRelease` 통과, 계측 테스트 46개 통과(로컬 Android 17).
+자동 테스트(0.2.0): `./gradlew test lint assembleDebug assembleRelease` 통과, 계측 테스트 46개 통과(로컬 Android 10과 17). PR #1의 0.1.2 뒤 수정까지 합친 코드다.
 
 ## 확인하지 못한 것
 
