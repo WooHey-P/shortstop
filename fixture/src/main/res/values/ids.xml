@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tab_bar" type="id" />
+    <item name="feed_tab" type="id" />
+    <item name="clips_tab" type="id" />
+    <item name="direct_tab" type="id" />
+    <item name="search_tab" type="id" />
+    <item name="swipeable_tab_view_pager" type="id" />
+    <item name="clips_viewer_view_pager" type="id" />
+    <item name="root_clips_layout" type="id" />
+    <item name="clips_video_container" type="id" />
+    <item name="video_container" type="id" />
+    <item name="reply_bar_container" type="id" />
+    <item name="reel_viewer_root" type="id" />
+    <item name="reel_viewer_media_container" type="id" />
+    <item name="open_feed_reel" type="id" />
+    <item name="open_story" type="id" />
+    <item name="open_thread" type="id" />
+    <item name="open_dm_reel" type="id" />
+</resources>
