@@ -209,7 +209,9 @@ class GuardServiceTest {
 
     private fun assertSoundsIn(button: String) {
         tap(button)
-        assertTrue("소리가 나지 않는다: ${shell("dumpsys audio").lines().filter { INSTAGRAM in it || "u/pid" in it }}", comesTrue(12_000) { isSounding() })
+        if (!comesTrue(12_000) { isSounding() }) {
+            throw AssertionError("소리가 나지 않는다: ${shell("dumpsys audio").lines().filter { INSTAGRAM in it || "u/pid" in it }}")
+        }
         SystemClock.sleep(SETTLED)
         assertTrue(isOnReels() && isSounding() && !hasCurtain())
     }
