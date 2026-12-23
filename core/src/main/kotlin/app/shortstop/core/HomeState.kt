@@ -9,7 +9,8 @@ data class Facts(
     val service: Service,
     val advancedProtection: Boolean,
     val installed: Set<Target>,
-    val switchedOn: Set<Target>,
+    val switchedOn: Set<Block>,
+    val coversAgreed: Boolean,
     val pauseRemainingMs: Long,
 )
 
@@ -31,11 +32,11 @@ sealed interface HomeState {
 
     data class Open(val remainingMs: Long) : HomeState
 
-    data class Guarding(val targets: Set<Target>) : HomeState
+    data class Guarding(val blocks: Set<Block>) : HomeState
 }
 
 fun homeState(facts: Facts): HomeState {
-    val guarded = facts.installed intersect facts.switchedOn
+    val guarded = facts.switchedOn.filter { it.target in facts.installed && (facts.coversAgreed || !it.isCover) }.toSet()
     return when {
         facts.consent == Consent.UNANSWERED -> HomeState.Intro
         facts.consent == Consent.DECLINED -> HomeState.Declined

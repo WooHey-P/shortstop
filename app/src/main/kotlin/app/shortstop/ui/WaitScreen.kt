@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import app.shortstop.R
 import app.shortstop.Wait
 import app.shortstop.Wait.Phase
+import app.shortstop.core.Block
 import app.shortstop.core.Pause
 import app.shortstop.core.ReleaseLog
-import app.shortstop.core.Target
 
 /** 여는 버튼은 언제나 테두리만, 그만두는 버튼은 채워서 보여 준다. */
 @Composable
@@ -104,8 +104,10 @@ private fun WaitStatement(wait: Wait) {
     val title = when (phase) {
         Phase.Choosing -> when (wait.switchOff) {
             null -> R.string.wait_open_title
-            Target.INSTAGRAM -> R.string.wait_off_reels_title
-            Target.YOUTUBE -> R.string.wait_off_shorts_title
+            Block.REELS -> R.string.wait_off_reels_title
+            Block.EXPLORE -> R.string.wait_off_explore_title
+            Block.FEED -> R.string.wait_off_feed_title
+            Block.SHORTS -> R.string.wait_off_shorts_title
         }
 
         Phase.Interrupted -> R.string.wait_interrupted_title
@@ -132,6 +134,8 @@ private fun WaitStatement(wait: Wait) {
 @Composable
 private fun confirmLabel(wait: Wait) = when (wait.switchOff) {
     null -> stringResource(R.string.wait_open, wait.minutes)
-    Target.INSTAGRAM -> stringResource(R.string.wait_off_reels)
-    Target.YOUTUBE -> stringResource(R.string.wait_off_shorts)
+    Block.REELS -> stringResource(R.string.wait_off_reels)
+    Block.EXPLORE -> stringResource(R.string.wait_off_explore)
+    Block.FEED -> stringResource(R.string.wait_off_feed)
+    Block.SHORTS -> stringResource(R.string.wait_off_shorts)
 }

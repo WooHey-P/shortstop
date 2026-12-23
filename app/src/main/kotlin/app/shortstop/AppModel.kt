@@ -5,13 +5,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import app.shortstop.core.Block
 import app.shortstop.core.Consent
 import app.shortstop.core.Facts
 import app.shortstop.core.HomeState
 import app.shortstop.core.Pause
 import app.shortstop.core.Service
 import app.shortstop.core.SwitchOff
-import app.shortstop.core.Target
 import app.shortstop.core.homeState
 import app.shortstop.core.switchOffRule
 import app.shortstop.data.Device
@@ -22,7 +22,7 @@ enum class Screen { HOME, DISCLOSURE, WAIT, HELP, ABOUT }
 
 /** 무엇을 위해 기다리는가. [switchOff]가 null이면 일시 해제다. */
 data class Wait(
-    val switchOff: Target?,
+    val switchOff: Block?,
     val seconds: Int,
     val minutes: Int = Pause.MINUTES.first(),
     val phase: Phase = Phase.Choosing,
@@ -38,9 +38,13 @@ data class Wait(
     }
 }
 
-data class TargetRow(val target: Target, val installed: Boolean, val on: Boolean)
+/** [on]은 실제로 작동하는가다. 새 고지에 동의하지 않은 가리기는 켜 두었어도 꺼진 것으로 보인다. */
+data class BlockRow(val block: Block, val installed: Boolean, val on: Boolean)
 
-data class HomeUi(val state: HomeState, val rows: List<TargetRow>, val last: LastBlock?, val waitSeconds: Int)
+/** 업데이트한 사람에게 새로 가릴 수 있다고 알린다. */
+enum class CoverOffer { NONE, EXPLORE_TURNS_ON, NOTHING_TURNS_ON }
+
+data class HomeUi(val state: HomeState, val rows: List<BlockRow>, val offer: CoverOffer, val last: LastBlock?, val waitSeconds: Int)
 
 class AppModel(private val store: Store, private val device: Device) : ViewModel() {
     private val stack = mutableStateListOf(Screen.HOME)
@@ -52,11 +56,19 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
     var wait by mutableStateOf<Wait?>(null)
         private set
 
-    val hasAgreed get() = store.saved.value.consent == Consent.GIVEN
+    private val consent get() = store.saved.value.consent
+    val coversAgreed get() = store.saved.value.coversAgreed
     val isServiceEnabled get() = device.isServiceEnabled()
     val hasAdvancedProtection get() = device.hasAdvancedProtection()
 
     private var connectingSince: Long? = null
+
+    /** 새 고지에 동의하면 켤 것. 고지로 보낸 스위치를 다시 누르지 않게 한다. */
+    private var turnOnAfterAgreeing: Block? = null
+
+    /** 새 고지에 동의하면 켜져 있을 가리기. 알릴 것이 없으면 null이다. */
+    val turnsOnByAgreeing: Set<Block>?
+        get() = if (home.offer == CoverOffer.NONE) null else (store.saved.value.switchedOn + setOfNotNull(turnOnAfterAgreeing)).filter { it.isCover }.toSet()
 
     /** 화면이 보이는 동안 자주 부른다. 권한과 설치 여부는 앱 밖에서 바뀌고 알려 주지 않는다. */
     fun refresh() {
@@ -76,11 +88,17 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
             advancedProtection = device.hasAdvancedProtection(),
             installed = installed,
             switchedOn = saved.switchedOn,
+            coversAgreed = saved.coversAgreed,
             pauseRemainingMs = store.pauseRemainingMs(),
         )
         return HomeUi(
             state = homeState(facts),
-            rows = Target.entries.map { TargetRow(it, it in installed, it in saved.switchedOn) },
+            rows = Block.entries.map { BlockRow(it, it.target in installed, it in saved.working) },
+            offer = when {
+                saved.consent != Consent.GIVEN || saved.coversAgreed || Block.EXPLORE.target !in installed -> CoverOffer.NONE
+                Block.EXPLORE in saved.switchedOn -> CoverOffer.EXPLORE_TURNS_ON
+                else -> CoverOffer.NOTHING_TURNS_ON
+            },
             last = saved.last,
             waitSeconds = store.waitSeconds(),
         )
@@ -106,22 +124,35 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
 
     fun back() {
         if (screen == Screen.WAIT) wait = null
+        if (screen == Screen.DISCLOSURE) turnOnAfterAgreeing = null
         if (canGoBack) stack.removeAt(stack.lastIndex)
         refresh()
     }
 
     fun answerDisclosure(agreed: Boolean) {
-        store.setConsent(if (agreed) Consent.GIVEN else Consent.DECLINED)
+        if (agreed) {
+            store.setConsent(Consent.GIVEN)
+            turnOnAfterAgreeing?.let { store.switch(it, true) }
+        } else if (consent != Consent.GIVEN) {
+            // 예전 고지에 동의한 사람이 새 고지를 미루는 것은 거절이 아니다. 거절로 치면 기다림 없는 끄기가 된다.
+            store.setConsent(Consent.DECLINED)
+        }
+        turnOnAfterAgreeing = null
         goHome()
     }
 
-    fun toggle(target: Target, on: Boolean) {
+    fun toggle(block: Block, on: Boolean) {
         when {
-            on -> store.switch(target, true)
+            on && block.isCover && !coversAgreed -> {
+                turnOnAfterAgreeing = block
+                go(Screen.DISCLOSURE)
+            }
+
+            on -> store.switch(block, true)
 
             else -> when (switchOffRule(readHome().state)) {
-                SwitchOff.NOW -> store.switch(target, false)
-                SwitchOff.AFTER_WAIT -> startWait(target)
+                SwitchOff.NOW -> store.switch(block, false)
+                SwitchOff.AFTER_WAIT -> startWait(block)
                 SwitchOff.UNAVAILABLE -> Unit
             }
         }
@@ -130,7 +161,7 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
 
     fun askToOpen() = startWait(switchOff = null)
 
-    private fun startWait(switchOff: Target?) {
+    private fun startWait(switchOff: Block?) {
         wait = Wait(switchOff, store.waitSeconds())
         go(Screen.WAIT)
     }
@@ -156,12 +187,12 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
     fun confirmWait() {
         val current = wait?.takeIf { it.phase == Wait.Phase.Ready } ?: return
         val state = readHome().state
-        val target = current.switchOff
+        val block = current.switchOff
         when {
-            target == null -> if (state is HomeState.Guarding) store.open(current.minutes)
-            target !in device.installed() -> Unit
-            switchOffRule(state) == SwitchOff.AFTER_WAIT -> store.switchOffAfterWait(target)
-            switchOffRule(state) == SwitchOff.NOW -> store.switch(target, false)
+            block == null -> if (state is HomeState.Guarding) store.open(current.minutes)
+            block.target !in device.installed() -> Unit
+            switchOffRule(state) == SwitchOff.AFTER_WAIT -> store.switchOffAfterWait(block)
+            switchOffRule(state) == SwitchOff.NOW -> store.switch(block, false)
         }
         goHome()
     }

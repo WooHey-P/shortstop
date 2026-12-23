@@ -3,4 +3,6 @@
     <color name="field">#153D2E</color>
     <color name="clay">#D8683C</color>
     <color name="chalk">#EEF1E6</color>
+    <color name="ink">#14201A</color>
+    <color name="night">#0E1613</color>
 </resources>

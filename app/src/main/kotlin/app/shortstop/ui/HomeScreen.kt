@@ -15,8 +15,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.shortstop.CoverOffer
 import app.shortstop.HomeUi
 import app.shortstop.R
+import app.shortstop.core.Block
 import app.shortstop.core.HomeState
 import app.shortstop.core.SwitchOff
 import app.shortstop.core.Target
@@ -30,7 +32,7 @@ fun HomeScreen(
     onOpenAccessibility: () -> Unit,
     onAskToOpen: () -> Unit,
     onCloseNow: () -> Unit,
-    onToggle: (Target, Boolean) -> Unit,
+    onToggle: (Block, Boolean) -> Unit,
     onHelp: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -71,18 +73,27 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 if (state != HomeState.Declined) {
+                    when (home.offer) {
+                        CoverOffer.NONE -> null
+                        CoverOffer.EXPLORE_TURNS_ON -> R.string.offer_explore_turns_on
+                        CoverOffer.NOTHING_TURNS_ON -> R.string.offer_nothing_turns_on
+                    }?.let {
+                        LinkRow(stringResource(R.string.offer_title), onReadDisclosure, stringResource(it))
+                        Rule()
+                    }
                     home.rows.forEach { row ->
                         StopSwitchRow(
-                            name = stringResource(row.target.rowName),
+                            name = stringResource(row.block.rowName),
                             on = row.on,
                             onWord = when (state) {
-                                is HomeState.Guarding -> R.string.row_on
-                                is HomeState.Open -> R.string.row_after_open
-                                else -> R.string.row_will_guard
+                                is HomeState.Guarding -> if (row.block.isCover) R.string.row_cover_on else R.string.row_on
+                                is HomeState.Open -> if (row.block.isCover) R.string.row_cover_after_open else R.string.row_after_open
+                                else -> if (row.block.isCover) R.string.row_cover_will_guard else R.string.row_will_guard
                             },
+                            offWord = if (row.block.isCover) R.string.row_cover_off else R.string.row_off,
                             installed = row.installed,
                             enabled = !row.on || switchOffRule(state) != SwitchOff.UNAVAILABLE,
-                            onToggle = { onToggle(row.target, it) },
+                            onToggle = { onToggle(row.block, it) },
                         )
                         Rule()
                     }
@@ -116,13 +127,7 @@ private fun Statement(state: HomeState) {
 
         is HomeState.Open -> ""
 
-        is HomeState.Guarding -> stringResource(
-            when (state.targets.singleOrNull()) {
-                Target.INSTAGRAM -> R.string.home_state_guarding_reels
-                Target.YOUTUBE -> R.string.home_state_guarding_shorts
-                null -> R.string.home_state_guarding_both
-            },
-        )
+        is HomeState.Guarding -> stringResource(guardingTitle(state.blocks))
     }
     val detail = when (state) {
         HomeState.Intro, HomeState.Declined -> stringResource(R.string.home_detail_declined)
@@ -167,9 +172,21 @@ private fun LastLine(last: LastBlock) {
     Words(text, Type.small, Modifier.padding(vertical = 14.dp), LocalGround.current.quiet)
 }
 
-private val Target.rowName get() = when (this) {
-    Target.INSTAGRAM -> R.string.row_reels
-    Target.YOUTUBE -> R.string.row_shorts
+/** 돌려보내는 것이 있으면 그것을 말한다. 가리는 것은 아래 스위치에 보인다. */
+private fun guardingTitle(blocks: Set<Block>) = when {
+    Block.REELS in blocks && Block.SHORTS in blocks -> R.string.home_state_guarding_both
+    Block.REELS in blocks -> R.string.home_state_guarding_reels
+    Block.SHORTS in blocks -> R.string.home_state_guarding_shorts
+    Block.EXPLORE in blocks && Block.FEED in blocks -> R.string.home_state_covering_both
+    Block.EXPLORE in blocks -> R.string.home_state_covering_explore
+    else -> R.string.home_state_covering_feed
+}
+
+private val Block.rowName get() = when (this) {
+    Block.REELS -> R.string.row_reels
+    Block.EXPLORE -> R.string.row_explore
+    Block.FEED -> R.string.row_feed
+    Block.SHORTS -> R.string.row_shorts
 }
 
 private val Target.appName get() = when (this) {

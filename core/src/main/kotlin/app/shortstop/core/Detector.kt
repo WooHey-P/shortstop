@@ -21,7 +21,7 @@ interface ScreenNode {
     val children: Sequence<ScreenNode>
 }
 
-/** 초점이 있는 앱 창 하나. */
+/** 앱 창 하나. */
 interface Screen {
     val target: Target
     val bounds: Box
@@ -42,6 +42,7 @@ fun detect(screen: Screen): Sighting? {
     return Sighting(inShortTab, homeTab(screen))
 }
 
+/** 돌려보낼 때와 덮개의 `스토리 보기`에서 누르는 탭. */
 fun homeTab(screen: Screen): ScreenNode? = screen.tab(ruleFor(screen.target).homeTab)
 
 private fun Screen.tab(tab: Tab): ScreenNode? = when (tab) {
