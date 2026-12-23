@@ -49,3 +49,34 @@ Instagram은 로그인이 필요하고, 오너 계정으로 로그인하지 않�
 ## 5. 다른 앱에서 배운 것
 
 Scrolless, AwayDoomscrollin', Shorts-Blocker는 모두 접근성으로 화면을 알아보고 뒤로 보낸다. 코드는 읽거나 복사하지 않았다.
+
+## 6. Instagram의 홈과 탐색 화면 (0.2.0)
+
+진짜 화면을 여전히 직접 보지 못했다. 다른 사람이 공개한 화면 구조 덤프를 더 찾아 **id, 종류, 위치, 선택 여부만** 견줬다. 덤프 파일은 이 레포에 넣지 않았다(글자와 계정 이름이 들어 있다).
+
+| 출처 | 버전 | 내용 |
+|---|---|---|
+| `masterFuf/taktik-bot` `tests/unit/social_media/instagram/fixtures/` | 410, 447 | 홈·탐색·검색·프로필·메시지·시트 266개 |
+| `Mahmoud-Alshinawy/Hush` `app/src/test/resources/screens/instagram/` | 모름 | 22개. 창 목록까지 있다 |
+| `SharanSapkota/Unscroll` `app/captures/` | 450 | 홈, 탐색 |
+| `iamabhinav-dev/ZeroOS` `docs/spike/` | 모름 | 홈 28개. 다른 덤프와 id가 다르다 |
+| `SysAdminDoc/HushGram` `scripts/test-walk-plan.ps1` | 458 | **떠 있는 하단 메뉴**의 위치 |
+| `demidovcezar/OffTrack` `apps/android/docs/instagram-screens.md` | 458 | 화면별로 보이는 id |
+
+확인된 것:
+
+| 무엇 | 사실 |
+|---|---|
+| 탐색 | `explore_action_bar`는 탐색 8개에만 있다. 검색창에 들어가거나 결과·해시태그를 보면 사라진다. 썸네일은 그 아래에서 하단 메뉴 위까지다 |
+| 탭 선택 | 믿을 수 없다. 탐색인데 홈 탭이 선택된 덤프가 있고, 선택 표시가 탭이 아니라 안쪽 `tab_icon`에만 있는 버전도 있다 |
+| 스토리 줄 | 이름이 셋이다. `reels_tray_container`(대부분), `overlay_stories_tray_container`(내렸다가 조금 올리면 위에 겹쳐 나오는 줄), `recycler_view_container_id`(ZeroOS의 버전. 다른 가로 목록과 시트에도 쓰는 이름이다) |
+| 홈에서 스크롤 | 위 막대(`main_feed_action_bar`)와 스토리 줄이 함께 밀려 올라간다. 조금 올리면 막대만 먼저 돌아오기도 한다 |
+| 홈에서 들어간 화면 | 제목이 있는 막대(`action_bar_title`)가 137개에 있고 홈·탐색에는 없다 |
+| 시트 | 댓글·공유·좋아요 시트가 떠도 아래 홈의 id가 모두 "보인다"고 나온다. 그때는 `bottom_sheet_container`가 보인다. 홈·탐색만 있을 때는 없다 |
+| 하단 메뉴 | `tab_bar`. 458의 떠 있는 메뉴에서도 이 id는 화면 폭 전체다([0,2047][1080,2340]). 둥근 막대는 그 안의 탭 다섯 개를 감싼다(첫 탭 [56,2070]) |
+
+덤프는 2026-12-23에 받은 것이다. 견주는 데 쓴 최소한의 id와 위치는 `core/src/test`의 `CoverTest`에 옮겼다.
+
+모르는 것: 오너의 Instagram 버전, 떠 있는 메뉴에서 스크롤할 때 메뉴가 움직이는지, 홈 탭을 다시 누르면 맨 위로 가는지(다른 프로젝트의 설명으로만 읽었다), 가려진 영상이 멈추는지.
+
+접근성 서비스가 읽는 창 목록은 서비스 안에 캐시되고, 시스템은 `TYPE_WINDOWS_CHANGED`를 요청하지 않은 서비스에도 캐시를 맞추려고 보낸다(Android 36 소스의 `AccessibilityCache.CACHE_CRITICAL_EVENTS_MASK`, `AccessibilityInteractionClient.getWindowsOnAllDisplays`). 자주 물어봐도 싸다고 보고 실제로 잰다.
