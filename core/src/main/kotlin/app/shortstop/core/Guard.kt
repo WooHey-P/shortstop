@@ -77,6 +77,8 @@ class Guard {
     }
 
     fun onLook(now: Long, look: Look): Step {
+        // 다른 앱이 앞에 있었으면 떠난 것이다. 금방 돌아오면 onEnter가 오지 않기도 한다.
+        wayBack.keys.retainAll { it == look.target }
         if (look.target != null && look.sighting == null && look.hasHomeTab) wayBack[look.target] = look.windowId
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
         if (look.target != null && state.target != null && look.target != state.target) {
@@ -109,7 +111,6 @@ class Guard {
         state = State.Idle
         if (last is State.Noticed) return Step.Vanished
         if (last !is State.Returning) return Step.None
-        if (last.done.last() == Move.BACK && look.target != last.target) wayBack -= last.target
         return Step.Returned(last.target)
     }
 

@@ -68,7 +68,7 @@ class GuardTest {
         assertTrue(guard.isBusy)
         look(otherApp)
         assertFalse(guard.isBusy)
-        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
     }
 
     @Test
@@ -117,6 +117,13 @@ class GuardTest {
         guard.onEnter(now)
         look(Look(INSTAGRAM, null, INSTAGRAM.ordinal, hasHomeTab = false))
         assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(shorts(INSTAGRAM, homeTab = false)))
+    }
+
+    @Test
+    fun `다른 앱이 앞에 보였으면 신호가 없어도 다시 들어온 것으로 친다`() {
+        look(normal)
+        look(otherApp)
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
     }
 
     @Test
@@ -184,7 +191,7 @@ class GuardTest {
     @Test
     fun `다른 대상 앱의 숏폼으로 옮겨 가면 기다리지 않고 새로 막는다`() {
         look(shorts())
-        assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(shorts(INSTAGRAM), after = 100))
+        assertEquals(Step.Act(INSTAGRAM, HOME_TAB, showCurtain = true), lookOnce(shorts(INSTAGRAM), after = 100))
         repeat(3) { look(shorts(INSTAGRAM)) }
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
     }
