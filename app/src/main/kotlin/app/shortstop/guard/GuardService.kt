@@ -19,6 +19,7 @@ import app.shortstop.core.Sighting
 import app.shortstop.core.Step
 import app.shortstop.core.Target
 import app.shortstop.core.detect
+import app.shortstop.core.homeTab
 import app.shortstop.data.Saved
 import app.shortstop.store
 import kotlinx.coroutines.CoroutineScope
@@ -176,9 +177,11 @@ class GuardService : AccessibilityService() {
         val window = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
         val root = window?.root ?: return null
         val name = root.packageName?.toString() ?: return null
-        val bounds = Rect().also(window::getBoundsInScreen)
-        val target = guarded(name) ?: return Seen(Look(null, null, window.id), bounds, name)
-        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox())), window.id), bounds, name)
+        // 앱이 열리는 동안 창 목록의 크기는 틀릴 수 있다(예: 3300×0). 노드와 같은 곳에서 읽어야 서로 맞는다.
+        val bounds = Rect().also(root::getBoundsInScreen)
+        val target = guarded(name) ?: return Seen(Look(null, null, window.id, hasHomeTab = false), bounds, name)
+        val screen = NodeScreen(root, target, bounds.toBox())
+        return Seen(Look(target, detect(screen), window.id, hasHomeTab = homeTab(screen) != null), bounds, name)
     }
 
     private fun guarded(packageName: CharSequence?) = Target.of(packageName)?.takeIf { it in store.saved.value.switchedOn }

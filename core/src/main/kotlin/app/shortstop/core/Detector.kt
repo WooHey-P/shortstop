@@ -39,8 +39,10 @@ fun detect(screen: Screen): Sighting? {
         screen.find(id).any { it.isVisible && it.bounds.fills(screen.bounds) }
     }
     if (!inShortTab && !viewerOpen) return null
-    return Sighting(inShortTab, screen.tab(rule.homeTab))
+    return Sighting(inShortTab, homeTab(screen))
 }
+
+fun homeTab(screen: Screen): ScreenNode? = screen.tab(ruleFor(screen.target).homeTab)
 
 private fun Screen.tab(tab: Tab): ScreenNode? = when (tab) {
     is Tab.ById -> find(tab.id).firstOrNull { it.isVisible }
