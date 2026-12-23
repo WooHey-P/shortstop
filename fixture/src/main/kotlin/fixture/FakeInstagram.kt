@@ -1,6 +1,7 @@
 package fixture
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -12,7 +13,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-
 /**
  * 공개된 Instagram 화면 덤프의 id 구조를 흉내 낸다. 실제 Instagram에서 된다는 증거가 아니다.
  *
@@ -20,6 +20,11 @@ import android.widget.TextView
  * - `start`: feed(기본) / clips. clips면 릴스가 첫 화면이라 뒤로 가면 앱을 나간다.
  * - `hideSelected`: 탭이 선택 여부를 알리지 않는 경우.
  * - `stubborn`: 뒤로 가기도 탭도 듣지 않는 경우.
+ * - `modal`: 메시지의 릴스가 별도 창으로 열리는 경우.
+ * - `loadMs`: 뷰어의 뿌리만 먼저 뜨고 영상 목록은 이만큼 뒤에 붙는 경우.
+ * - `slideMs`: 뷰어가 화면 밖에서 밀려 들어오는 경우. 이동은 접근성 이벤트를 만들지 않는다.
+ *
+ * 릴스가 보이는 동안 소리를 낸다.
  */
 class FakeInstagram : Activity() {
     private enum class Page { FEED, CLIPS, DIRECT, STORY, THREAD, VIEWER }
@@ -27,14 +32,28 @@ class FakeInstagram : Activity() {
     private val stack = ArrayDeque<Page>()
     private var hideSelected = false
     private var stubborn = false
+    private val sound by lazy { Sound(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         start(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        playIfReels()
+    }
+
+    override fun onPause() {
+        sound.stop()
+        super.onPause()
+    }
+
+    private fun playIfReels() = if (stack.last() in setOf(Page.CLIPS, Page.VIEWER)) sound.play() else sound.stop()
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         start(intent)
     }
 
@@ -55,6 +74,9 @@ class FakeInstagram : Activity() {
     }
 
     private fun open(page: Page) {
+        if (page == Page.VIEWER && stack.last() == Page.THREAD && intent.getBooleanExtra("modal", false)) {
+            return startActivity(Intent(this, FakeModal::class.java).putExtras(intent))
+        }
         stack += page
         render()
     }
@@ -75,11 +97,13 @@ class FakeInstagram : Activity() {
         when (page) {
             Page.FEED -> {
                 // 옆 탭의 릴스 뷰어가 화면 밖에 그대로 붙어 있다.
-                body.addView(viewer().apply { translationX = resources.displayMetrics.widthPixels.toFloat() })
+                body.addView(viewer(loadMs = 0).apply { translationX = resources.displayMetrics.widthPixels.toFloat() })
                 body.addView(list("피드", R.id.video_container, R.id.open_feed_reel to Page.VIEWER, R.id.open_story to Page.STORY))
             }
 
-            Page.CLIPS, Page.VIEWER -> body.addView(viewer())
+            Page.CLIPS -> body.addView(viewer(loadMs = 0))
+
+            Page.VIEWER -> body.addView(openingViewer(intent))
 
             Page.DIRECT -> body.addView(list("메시지", View.NO_ID, R.id.open_thread to Page.THREAD))
 
@@ -95,14 +119,7 @@ class FakeInstagram : Activity() {
         if (page in setOf(Page.FEED, Page.CLIPS, Page.DIRECT)) column.addView(tabs(page))
         column.setPadding(0, 120, 0, 120)
         setContentView(column)
-    }
-
-    private fun viewer() = FrameLayout(this).apply {
-        id = R.id.root_clips_layout
-        addView(FrameLayout(context).apply {
-            id = R.id.clips_viewer_view_pager
-            addView(label("릴스", Color.BLACK).apply { id = R.id.clips_video_container })
-        })
+        playIfReels()
     }
 
     private fun list(title: String, videoId: Int, vararg links: Pair<Int, Page>) = LinearLayout(this).apply {
@@ -115,15 +132,6 @@ class FakeInstagram : Activity() {
                 setOnClickListener { open(page) }
             })
         }
-    }
-
-    private fun label(content: String, background: Int) = TextView(this).apply {
-        text = content
-        textSize = 40f
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        setBackgroundColor(background)
-        layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
     }
 
     private fun tabs(current: Page) = LinearLayout(this).apply {
@@ -140,4 +148,51 @@ class FakeInstagram : Activity() {
             )
         }
     }
+}
+
+/** 메시지의 릴스가 별도 창으로 열리는 경우. */
+class FakeModal : Activity() {
+    private val sound by lazy { Sound(this) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(openingViewer(intent))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        sound.play()
+    }
+
+    override fun onPause() {
+        sound.stop()
+        super.onPause()
+    }
+}
+
+private fun Context.openingViewer(options: Intent): View {
+    val slideMs = options.getIntExtra("slideMs", 0)
+    return viewer(options.getIntExtra("loadMs", 0)).apply {
+        if (slideMs == 0) return@apply
+        translationX = resources.displayMetrics.widthPixels.toFloat()
+        animate().translationX(0f).setDuration(slideMs.toLong())
+    }
+}
+
+private fun Context.viewer(loadMs: Int) = FrameLayout(this).apply {
+    id = R.id.root_clips_layout
+    val pager = FrameLayout(context).apply {
+        id = R.id.clips_viewer_view_pager
+        addView(label("릴스", Color.BLACK).apply { id = R.id.clips_video_container })
+    }
+    if (loadMs == 0) addView(pager) else postDelayed({ addView(pager) }, loadMs.toLong())
+}
+
+private fun Context.label(content: String, background: Int) = TextView(this).apply {
+    text = content
+    textSize = 40f
+    gravity = Gravity.CENTER
+    setTextColor(Color.WHITE)
+    setBackgroundColor(background)
+    layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
 }

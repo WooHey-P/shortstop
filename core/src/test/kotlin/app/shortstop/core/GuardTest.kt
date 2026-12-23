@@ -34,7 +34,7 @@ class GuardTest {
     /** 기다리라고 하면 기다렸다가 다시 본다. */
     private fun look(look: Look, after: Long = Guard.SETTLE_MS): Step {
         val step = lookOnce(look, after)
-        return if (step == Step.Hold) lookOnce(look, Guard.HOLD_MS) else step
+        return if (step is Step.Hold) lookOnce(look, Guard.HOLD_MS) else step
     }
 
     @Test
@@ -107,7 +107,7 @@ class GuardTest {
 
     @Test
     fun `들어왔다는 신호가 화면보다 조금 늦게 와도 뒤로 가지 않는다`() {
-        assertEquals(Step.Hold, lookOnce(shorts(), after = 1))
+        assertEquals(Step.Hold(YOUTUBE), lookOnce(shorts(), after = 1))
         guard.onEnter(now)
         assertEquals(Step.None, lookOnce(shorts(), after = Guard.HOLD_MS - 1))
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(), after = 1))
@@ -142,14 +142,14 @@ class GuardTest {
 
     @Test
     fun `켜지는 중에 하단 탭이 늦게 나타나도 뒤로 가지 않는다`() {
-        assertEquals(Step.Hold, lookOnce(shorts(window = 7, homeTab = false), after = 1))
+        assertEquals(Step.Hold(YOUTUBE), lookOnce(shorts(window = 7, homeTab = false), after = 1))
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(window = 7), after = Guard.HOLD_MS))
     }
 
     @Test
-    fun `기다리는 사이 숏폼이 사라지면 아무것도 하지 않는다`() {
-        assertEquals(Step.Hold, lookOnce(shorts(), after = 1))
-        assertEquals(Step.None, lookOnce(normal, after = 100))
+    fun `기다리는 사이 숏폼이 사라지면 막만 걷는다`() {
+        assertEquals(Step.Hold(YOUTUBE), lookOnce(shorts(), after = 1))
+        assertEquals(Step.Vanished, lookOnce(normal, after = 100))
         assertFalse(guard.isBusy)
     }
 

@@ -97,7 +97,7 @@ S6·S7·S8·S9는 **설치되어 있고 켜진 앱**으로 계산한다. 미설�
 
 | | YouTube | Instagram |
 |---|---|---|
-| 뷰어(하나라도 보이면) | `reel_recycler`, `reel_watch_fragment_root`, `reel_player_page_container` | `clips_viewer_view_pager`, `clips_viewer_container` |
+| 뷰어(하나라도 보이면) | `reel_recycler`, `reel_watch_fragment_root`, `reel_player_page_container` | `root_clips_layout`(뿌리), `clips_viewer_view_pager`, `clips_viewer_container` |
 | 숏폼 탭이 선택됨 | `pivot_bar` 안 desc `Shorts` | `clips_tab` |
 | 돌려보낼 탭 | `pivot_bar`의 첫 버튼 | `feed_tab` |
 
@@ -115,6 +115,8 @@ S6·S7·S8·S9는 **설치되어 있고 켜진 앱**으로 계산한다. 미설�
 해제 만료 타이머 ┘
 ```
 
+- **마지막 이벤트 뒤에도 0.2초마다 다섯 번 더 본다.** 뷰가 밀려 들어오는 이동은 이벤트를 만들지 않아, 이벤트가 왔을 때 화면 밖이던 뷰어를 다음 이벤트까지 놓친다. 그 뒤로는 새 이벤트가 있을 때만 읽는다.
+- **막은 숏폼을 본 즉시 내린다.** 기다리는 0.3초는 어떻게 돌려보낼지 정하는 시간이지 숏폼인지 의심하는 시간이 아니다. 그 사이 숏폼이 스스로 사라지면 막을 걷고 막은 기록도 남기지 않는다.
 - 이벤트가 오지 않아도 되도록 **재확인(700ms)과 해제 만료는 서비스가 직접 타이머로 깨운다.** 화면이 꺼졌다 켜져도 다음 이벤트에서 저장된 만료 시각으로 다시 계산한다.
 - 행동은 스냅샷을 찍은 그 호출 안에서 바로 한다. 스냅샷과 행동 사이에 지연을 두지 않으므로 뒤로 가기가 다른 앱에 갈 틈이 가장 작다. 재확인은 언제나 새 스냅샷으로 하고, 초점 있는 창이 대상 앱이 아니면 버린다.
 - 서비스 설정: `canRetrieveWindowContent`, `flagReportViewIds`(id를 받으려면 필요), `flagRetrieveInteractiveWindows`(분할 화면), 이벤트는 창 상태·내용·스크롤. id는 `패키지:id/이름` 전체로 비교한다.

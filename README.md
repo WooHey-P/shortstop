@@ -6,7 +6,7 @@ Instagram **릴스**와 YouTube **쇼츠** 화면만 막는 Android 앱. 메시�
 - 꼭 봐야 하면 기다렸다가 5분이나 15분만 연다. 할 때마다 더 오래 기다린다.
 - 인터넷 권한이 없다. 접근성 서비스로 두 앱의 화면 구조만 읽고 저장하지 않는다.
 
-> 개발 중이고 배포본은 없다. **실제 Instagram에서는 아직 확인하지 못했다.** 확인한 범위는 [QA 기록](docs/qa-final.md)에 있다.
+> 개발 중이고 배포본은 없다. **실제 Instagram에서는 릴스가 막히는 것까지만 확인했다.** 확인한 범위는 [QA 기록](docs/qa-final.md)에 있다.
 
 <p>
 <img src="docs/screenshots/04-guarding.png" width="200" alt="막는 중: 초록 바탕, 끊기지 않은 선 위에 멈춘 공">

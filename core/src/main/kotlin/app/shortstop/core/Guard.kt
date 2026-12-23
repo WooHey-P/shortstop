@@ -5,8 +5,11 @@ enum class Move { BACK, HOME_TAB }
 sealed interface Step {
     data object None : Step
 
-    /** [Guard.HOLD_MS] 뒤에 새 화면으로 다시 부른다. 아직 아무것도 하지 않는다. */
-    data object Hold : Step
+    /** 숏폼이 보인다. 막은 바로 내려도 되지만 돌려보내기는 [Guard.HOLD_MS] 뒤에 새 화면을 보고 정한다. */
+    data class Hold(val target: Target) : Step
+
+    /** 돌려보내기 전에 숏폼이 스스로 사라졌다. */
+    data object Vanished : Step
 
     /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. */
     data class Act(val target: Target, val move: Move, val isFirst: Boolean) : Step
@@ -100,6 +103,7 @@ class Guard {
     private fun finish(look: Look): Step {
         val last = state
         state = State.Idle
+        if (last is State.Noticed) return Step.Vanished
         if (last !is State.Returning) return Step.None
         if (last.done.last() == Move.BACK && look.target != last.target) wayBack -= last.target
         return Step.Returned(last.target)
@@ -119,7 +123,7 @@ class Guard {
         }
         if (move == Move.BACK && done.isEmpty() && !held) {
             state = State.Noticed(target, now)
-            return Step.Hold
+            return Step.Hold(target)
         }
         state = State.Returning(target, done + move, now)
         return Step.Act(target, move, isFirst = done.isEmpty())

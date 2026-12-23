@@ -103,7 +103,7 @@ class DetectorTest {
             }
         }
         assertEquals(
-            setOf("clips_viewer_view_pager", "clips_viewer_container", "reel_recycler", "reel_watch_fragment_root", "reel_player_page_container"),
+            setOf("root_clips_layout", "clips_viewer_view_pager", "clips_viewer_container", "reel_recycler", "reel_watch_fragment_root", "reel_player_page_container"),
             Target.entries.flatMap { ruleFor(it).viewerIds }.toSet(),
         )
     }

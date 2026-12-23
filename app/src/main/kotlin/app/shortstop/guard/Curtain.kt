@@ -40,6 +40,8 @@ class Curtain(private val service: AccessibilityService) {
     private var shownAt = 0L
     val isShown get() = view != null
 
+    fun isShownFor(target: Target) = isShown && this.target == target
+
     fun show(target: Target, timeUp: Boolean, over: Rect, isSplit: Boolean) {
         remove()
         val next = CurtainView(service, target, timeUp, over.height())

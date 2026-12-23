@@ -16,13 +16,16 @@
 
 탭 이름은 언어 설정이 한국어여도 `Shorts`다.
 
-## 2. Instagram — 직접 보지 못했다
+## 2. Instagram — 화면 구조는 직접 보지 못했다
+
+> 0.1.0을 실기기에 설치한 오너가 진짜 Instagram에서 릴스가 막히는 것을 확인했다. 기기와 앱 버전은 모른다. 메시지로 받은 릴스는 약 2초 늦었다.
 
 Instagram은 로그인이 필요하고, 오너 계정으로 로그인하지 않기로 했다. 아래는 **다른 사람이 공개한 화면 덤프와 관찰 기록**이다. 코드는 가져오지 않고 id 이름이라는 사실만 참고했다.
 
 | 출처 | 내용 |
 |---|---|
 | `iamabhinav-dev/ZeroOS` `docs/spike/` | 릴스 화면 덤프 2개 모두 `clips_viewer_view_pager`가 있고, 일반 화면 덤프 28개에는 하나도 없다. `clips_tab`은 30개 모두에 있다(하단 탭) |
+| 같은 덤프 | `root_clips_layout`도 릴스 2개에만 있고 일반 화면 28개에는 없다. 뷰어의 뿌리라 영상 목록보다 먼저 붙을 수 있다(가정) |
 | `SharanSapkota/Unscroll` `app/captures/` | 릴스 화면에 `clips_viewer_view_pager`, `clips_viewer_container` |
 | `pyerino/instagram-reelguard` `docs/DETECTION.md` | 453 버전. DM으로 받은 릴스도 같은 뷰어(`root_clips_layout`)를 쓴다. 탭을 옮겨도 이전 탭의 뷰가 계속 붙어 있으므로 **보이는 것만** 세야 한다 |
 | `skar404/slowth` `android/docs/view-ids.md` | 459 버전의 하단 탭 `clips_tab`, `feed_tab`. Instagram에서 `reel_viewer_*`는 릴스가 아니라 **스토리**다 |

@@ -1,10 +1,14 @@
 package app.shortstop
 
-import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shortstop.core.Consent
 import app.shortstop.core.Target
@@ -28,7 +32,7 @@ class GuardServiceTest {
     fun setUp() {
         val version = shell("dumpsys package $INSTAGRAM").lines().find { "versionName=" in it }.orEmpty()
         assumeTrue("fixture가 설치되어 있어야 한다", "fixture" in version)
-        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         store.setConsent(Consent.GIVEN)
         Target.entries.forEach { store.switch(it, true) }
         store.closeNow()
@@ -137,6 +141,66 @@ class GuardServiceTest {
         waitUntil("성공 기록") { store.saved.value.last?.returned == true }
     }
 
+    @Test
+    fun 메시지의_릴스는_어떻게_열려도_바로_막는다() {
+        val ways = listOf("", "--ez modal true", "--ei slideMs 500", "--ez modal true --ei slideMs 500", "--ei loadMs 2000", "--ez modal true --ei loadMs 2000")
+        val waits = ways.associateWith { way -> List(3) { curtainDelay(way) } }
+        Log.i("Shortstop", "막이 내려오기까지 $waits")
+        // 이 테스트와 서비스가 같은 창을 동시에 읽으면 시스템이 드물게 5초를 기다린다. 실제 터치만으로는 나오지 않아 길마다 한 번은 봐준다.
+        assertTrue("$waits", waits.values.all { it.sorted().dropLast(1).last() < 1_200 })
+    }
+
+    private fun curtainDelay(way: String): Long {
+        shell("am force-stop $INSTAGRAM")
+        launch(way)
+        tap("direct_tab")
+        tap("open_thread")
+        waitUntil("대화") { find("open_dm_reel") != null }
+        SystemClock.sleep(1_000)
+        val from = SystemClock.uptimeMillis()
+        find("open_dm_reel")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        // 끝내 막지 않으면 가장 긴 값으로 남겨 어느 길이 늦는지 한 번에 보인다.
+        while (!hasCurtain() && SystemClock.uptimeMillis() - from < NEVER) SystemClock.sleep(20)
+        val delay = SystemClock.uptimeMillis() - from
+        if (delay < NEVER) waitUntil("대화") { !hasCurtain() && isOn("open_dm_reel") }
+        return delay
+    }
+
+    private fun hasCurtain() = automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+
+    @Test
+    fun 막은_뒤에_열고_돌아오면_릴스_소리가_난다() {
+        launch()
+        tap("clips_tab")
+        waitUntil("피드") { !hasCurtain() && isOn("open_feed_reel") }
+        openAndComeBack()
+        assertSoundsIn("clips_tab")
+
+        store.closeNow()
+        curtainDelay("--ez modal true")
+        openAndComeBack("--ez modal true")
+        tap("direct_tab")
+        tap("open_thread")
+        assertSoundsIn("open_dm_reel")
+    }
+
+    private fun openAndComeBack(extras: String = "") {
+        waitUntil("조용함") { !isSounding() }
+        store.open(5)
+        shell("am start -W -n app.shortstop/.MainActivity")
+        launch(extras)
+    }
+
+    private fun assertSoundsIn(button: String) {
+        tap(button)
+        waitUntil("소리") { isSounding() }
+        SystemClock.sleep(SETTLED)
+        assertTrue(isOnReels() && isSounding() && !hasCurtain())
+    }
+
+    private fun isSounding() = appContext.getSystemService(AudioManager::class.java).activePlaybackConfigurations
+        .any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+
     private fun launch(extras: String = "") {
         shell("am start -n $INSTAGRAM/fixture.FakeInstagram $extras")
         waitUntil("fixture") { find("swipeable_tab_view_pager") != null }
@@ -172,5 +236,6 @@ class GuardServiceTest {
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
         const val SETTLED = 1_200L
+        const val NEVER = 4_000L
     }
 }

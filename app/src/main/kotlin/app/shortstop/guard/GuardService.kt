@@ -35,6 +35,7 @@ class GuardService : AccessibilityService() {
     private val curtain by lazy { Curtain(this) }
     private var scope: CoroutineScope? = null
     private var lastLookAt = 0L
+    private var followUps = 0
     private var expiredAt = -EXPIRY_NOTICE_MS
 
     private val lookNow = Runnable { look() }
@@ -56,13 +57,10 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (store.saved.value.consent != Consent.GIVEN) return
-        if (event.isWindowFocused) {
-            guard.onEnter(SystemClock.elapsedRealtime())
-            // 창 목록이 아직 바뀌기 전일 수 있다. 화면이 멈춰 있으면 다음 이벤트가 없으므로 한 번 더 본다.
-            recheckWithin(Guard.SETTLE_MS)
-        }
+        if (event.isWindowFocused) guard.onEnter(SystemClock.elapsedRealtime())
         val pauseLeft = store.pauseRemainingMs()
         if (pauseLeft > 0) return wakeAtExpiry(pauseLeft)
+        followUps = FOLLOW_UPS
         val wait = lastLookAt + LOOK_EVERY_MS - SystemClock.uptimeMillis()
         handler.removeCallbacks(lookNow)
         if (wait <= 0) look() else handler.postDelayed(lookNow, wait)
@@ -112,19 +110,24 @@ class GuardService : AccessibilityService() {
         if (!isGuarding()) return
         lastLookAt = SystemClock.uptimeMillis()
         // 못 읽은 것은 떠난 증거가 아니다. 하던 일이 있으면 조금 뒤에 다시 읽는다.
-        val seen = readScreen() ?: return if (guard.isBusy) recheckWithin(UNREADABLE_RETRY_MS) else Unit
+        val seen = readScreen() ?: return if (guard.isBusy) recheckWithin(UNREADABLE_RETRY_MS) else followUp()
         when (val step = guard.onLook(SystemClock.elapsedRealtime(), seen.look)) {
-            Step.None -> if (guard.isBusy) recheckWithin(POLL_MS)
+            Step.None -> if (guard.isBusy) recheckWithin(POLL_MS) else followUp()
 
-            Step.Hold -> recheckAfter(Guard.HOLD_MS)
+            is Step.Hold -> {
+                show(step.target, seen)
+                recheckAfter(Guard.HOLD_MS + CLOCK_SLACK_MS)
+            }
+
+            Step.Vanished -> curtain.hide()
 
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
             is Step.Act -> {
                 val done = perform(step.move, seen.look.sighting)
                 log("${step.move} on ${step.target}: $done")
-                if (step.isFirst) curtain.show(step.target, timeUp = isJustExpired(), over = seen.bounds, isSplit = isSplit())
-                recheckAfter(Guard.SETTLE_MS + 20)
+                if (step.isFirst && !curtain.isShownFor(step.target)) show(step.target, seen)
+                recheckAfter(Guard.SETTLE_MS + CLOCK_SLACK_MS)
             }
 
             is Step.GaveUp -> {
@@ -139,6 +142,19 @@ class GuardService : AccessibilityService() {
             curtain.keepOnlyOver(seen.packageName, seen.bounds, isSplit())
             recheckWithin(Guard.SETTLE_MS)
         }
+    }
+
+    private fun show(target: Target, seen: Seen) =
+        curtain.show(target, timeUp = isJustExpired(), over = seen.bounds, isSplit = isSplit())
+
+    /**
+     * 뷰가 밀려 들어오는 이동은 이벤트를 만들지 않고, 창이 바뀔 때는 이벤트가 창 목록보다 먼저 온다.
+     * 이벤트가 왔을 때 아직 안 보이던 숏폼을 놓치지 않도록 마지막 이벤트 뒤에도 잠깐 더 본다.
+     */
+    private fun followUp() {
+        if (followUps == 0) return
+        followUps--
+        recheckWithin(FOLLOW_UP_MS)
     }
 
     private fun recheckAfter(delay: Long) {
@@ -186,6 +202,11 @@ class GuardService : AccessibilityService() {
         private const val EXPIRY_NOTICE_MS = 2_000L
         private const val POLL_MS = 2_000L
         private const val UNREADABLE_RETRY_MS = 1_000L
+        private const val FOLLOW_UP_MS = 200L
+        private const val FOLLOW_UPS = 5
+
+        // 재확인은 uptime으로 예약하고 판단은 elapsedRealtime으로 한다. 1ms만 일찍 봐도 POLL_MS를 더 기다린다.
+        private const val CLOCK_SLACK_MS = 20L
 
         private val connection = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = connection

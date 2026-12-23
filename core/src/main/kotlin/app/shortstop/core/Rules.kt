@@ -22,15 +22,16 @@ sealed interface Tab {
 /**
  * 앱 업데이트로 깨지면 이 파일만 고친다.
  *
- * YouTube 값은 20.10.41에서 직접 확인했다. Instagram 값은 공개 덤프에서 가져왔고
- * 실제 앱에서는 확인하지 못했다(docs/research.md).
+ * YouTube 값은 20.10.41에서 직접 확인했다. Instagram 값은 공개 덤프에서 가져왔다. 실기기에서 릴스가
+ * 막히는 것은 확인했지만 어느 id로 막혔는지는 모른다(docs/research.md).
  * Instagram의 `reel_viewer_*`는 릴스가 아니라 스토리이므로 넣지 않는다.
  */
 data class Rule(val viewerIds: List<String>, val shortTab: Tab, val homeTab: Tab)
 
 fun ruleFor(target: Target): Rule = when (target) {
     Target.INSTAGRAM -> Rule(
-        viewerIds = listOf("clips_viewer_view_pager", "clips_viewer_container"),
+        // 뿌리(root_clips_layout)는 영상 목록보다 먼저 붙을 수 있다. 목록만 보면 불러오는 동안 막지 못한다.
+        viewerIds = listOf("root_clips_layout", "clips_viewer_view_pager", "clips_viewer_container"),
         shortTab = Tab.ById("clips_tab"),
         homeTab = Tab.ById("feed_tab"),
     )
