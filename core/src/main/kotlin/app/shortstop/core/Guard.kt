@@ -20,8 +20,11 @@ sealed interface Step {
     data class GaveUp(val target: Target) : Step
 }
 
-/** 지금 앞에 있는 것. [target]이 null이면 다른 앱이다. 화면을 읽지 못했으면 만들지 않는다. */
-data class Look(val target: Target?, val sighting: Sighting?, val windowId: Int)
+/**
+ * 지금 앞에 있는 것. [target]이 null이면 다른 앱이다. 화면을 읽지 못했으면 만들지 않는다.
+ * [hasHomeTab]이 false면 아직 그려지지 않은 빈 화면일 수 있다.
+ */
+data class Look(val target: Target?, val sighting: Sighting?, val windowId: Int, val hasHomeTab: Boolean)
 
 /**
  * 숏폼 화면에서 한 번에 한 걸음씩 돌려보낸다.
@@ -48,7 +51,8 @@ class Guard {
 
     /**
      * 앱에 들어온 뒤로 숏폼이 아닌 화면을 본 창. 여기서는 뒤로 갈 곳이 있다. 들어오자마자 숏폼이면
-     * 뒤로 가기가 앱을 닫을 수 있어 홈 탭을 먼저 누른다.
+     * 뒤로 가기가 앱을 닫을 수 있어 홈 탭을 먼저 누른다. 앱이 켜질 때 같은 창이 잠깐 비어 있으므로
+     * 하단 탭까지 보인 화면만 센다.
      */
     private val wayBack = mutableMapOf<Target, Int>()
 
@@ -73,7 +77,7 @@ class Guard {
     }
 
     fun onLook(now: Long, look: Look): Step {
-        if (look.target != null && look.sighting == null) wayBack[look.target] = look.windowId
+        if (look.target != null && look.sighting == null && look.hasHomeTab) wayBack[look.target] = look.windowId
         // 다른 대상 앱으로 옮겨 갔으면 새로 들어온 것이다. target이 null인 것은 전환 중 잠깐일 수 있어 기다린다.
         if (look.target != null && state.target != null && look.target != state.target) {
             val ended = finish(look)

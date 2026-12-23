@@ -66,9 +66,9 @@ class GuardServiceTest {
 
     @Test
     fun 릴스가_첫_화면이어도_앱을_닫지_않는다() {
-        repeat(2) {
+        listOf(0, 0, 400, 1_000).forEach { blankMs ->
             shell("am force-stop $INSTAGRAM")
-            launch("--es start clips --ez hideSelected true")
+            launch("--es start clips --ez hideSelected true --ei blankMs $blankMs")
             waitUntil("피드") { isOn("open_feed_reel") }
             SystemClock.sleep(SETTLED)
             assertTrue(isOn("open_feed_reel"))

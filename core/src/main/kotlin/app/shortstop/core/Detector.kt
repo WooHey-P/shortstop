@@ -30,9 +30,6 @@ interface Screen {
     fun find(id: String): List<ScreenNode>
 }
 
-/** 돌려보낼 때와 덮개의 `스토리 보기`에서 누르는 탭. */
-fun homeTabIn(screen: Screen): ScreenNode? = screen.tab(ruleFor(screen.target).homeTab)
-
 data class Sighting(val inShortTab: Boolean, val homeTab: ScreenNode?)
 
 fun detect(screen: Screen): Sighting? {
@@ -42,8 +39,11 @@ fun detect(screen: Screen): Sighting? {
         screen.find(id).any { it.isVisible && it.bounds.fills(screen.bounds) }
     }
     if (!inShortTab && !viewerOpen) return null
-    return Sighting(inShortTab, homeTabIn(screen))
+    return Sighting(inShortTab, homeTab(screen))
 }
+
+/** 돌려보낼 때와 덮개의 `스토리 보기`에서 누르는 탭. */
+fun homeTab(screen: Screen): ScreenNode? = screen.tab(ruleFor(screen.target).homeTab)
 
 private fun Screen.tab(tab: Tab): ScreenNode? = when (tab) {
     is Tab.ById -> find(tab.id).firstOrNull { it.isVisible }

@@ -25,6 +25,7 @@ import android.widget.TextView
  *
  * 인텐트 옵션
  * - `start`: feed(기본) / clips / explore. clips면 릴스가 첫 화면이라 뒤로 가면 앱을 나간다.
+ * - `blankMs`: 켜질 때 같은 창이 이만큼 비어 있다가 첫 화면이 그려지는 경우.
  * - `hideSelected`: 탭이 선택 여부를 알리지 않는 경우.
  * - `stubborn`: 뒤로 가기도 탭도 듣지 않는 경우.
  * - `modal`: 메시지의 릴스가 별도 창으로 열리는 경우.
@@ -78,7 +79,10 @@ class FakeInstagram : Activity() {
             "explore" -> Page.SEARCH_TAB
             else -> Page.FEED
         }
-        render()
+        val blankMs = intent.getIntExtra("blankMs", 0)
+        if (blankMs == 0) return render()
+        setContentView(View(this))
+        window.decorView.postDelayed(::render, blankMs.toLong())
     }
 
     @Deprecated("테스트 앱이라 단순한 쪽을 쓴다")

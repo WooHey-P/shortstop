@@ -15,15 +15,15 @@ class GuardTest {
     private var now = 0L
 
     private fun shorts(target: Target = YOUTUBE, inTab: Boolean = false, homeTab: Boolean = true, window: Int = target.ordinal) =
-        Look(target, Sighting(inTab, if (homeTab) FakeNode() else null), window)
+        Look(target, Sighting(inTab, if (homeTab) FakeNode() else null), window, homeTab)
 
-    private val normal = Look(YOUTUBE, null, YOUTUBE.ordinal)
-    private val otherApp = Look(null, null, windowId = 99)
+    private val normal = Look(YOUTUBE, null, YOUTUBE.ordinal, hasHomeTab = true)
+    private val otherApp = Look(null, null, windowId = 99, hasHomeTab = false)
 
     /** 두 앱 모두 숏폼이 아닌 화면을 지나왔다. */
     @Before
     fun walkIn() {
-        Target.entries.forEach { look(Look(it, null, it.ordinal)) }
+        Target.entries.forEach { look(Look(it, null, it.ordinal, hasHomeTab = true)) }
     }
 
     private fun lookOnce(look: Look, after: Long): Step {
@@ -92,9 +92,9 @@ class GuardTest {
     fun `열자마자 숏폼이면 뒤로 가기가 앱을 닫으므로 홈 탭을 먼저 누른다`() {
         val firstScreen = shorts(window = 7)
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(firstScreen))
-        assertEquals(Step.Returned(YOUTUBE), look(Look(YOUTUBE, null, 7)))
+        assertEquals(Step.Returned(YOUTUBE), look(Look(YOUTUBE, null, 7, hasHomeTab = true)))
         assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(firstScreen))
-        look(Look(YOUTUBE, null, 7))
+        look(Look(YOUTUBE, null, 7, hasHomeTab = true))
         assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts(window = 8, homeTab = false)))
     }
 
@@ -103,6 +103,20 @@ class GuardTest {
         look(normal)
         guard.onEnter(now)
         assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
+    }
+
+    @Test
+    fun `켜지는 중의 빈 화면은 돌아갈 곳으로 치지 않는다`() {
+        guard.onEnter(now)
+        look(Look(YOUTUBE, null, YOUTUBE.ordinal, hasHomeTab = false))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
+    }
+
+    @Test
+    fun `하단 탭이 없는 대화로 들어와 연 릴스는 뒤로 간다`() {
+        guard.onEnter(now)
+        look(Look(INSTAGRAM, null, INSTAGRAM.ordinal, hasHomeTab = false))
+        assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(shorts(INSTAGRAM, homeTab = false)))
     }
 
     @Test

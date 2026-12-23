@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import app.shortstop.BuildConfig
@@ -33,7 +34,7 @@ import app.shortstop.core.Step
 import app.shortstop.core.Target
 import app.shortstop.core.awayFrom
 import app.shortstop.core.detect
-import app.shortstop.core.homeTabIn
+import app.shortstop.core.homeTab
 import app.shortstop.data.Saved
 import app.shortstop.store
 import kotlinx.coroutines.CoroutineScope
@@ -267,7 +268,7 @@ class GuardService : AccessibilityService() {
         if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
         val root = window.root ?: return null
         if (Target.of(root.packageName) != Target.INSTAGRAM) return null
-        return coverer.plan(SystemClock.elapsedRealtime(), NodeScreen(root, Target.INSTAGRAM, boundsOf(window).toBox()), blocks)
+        return coverer.plan(SystemClock.elapsedRealtime(), NodeScreen(root, Target.INSTAGRAM, boundsOf(root)), blocks)
     }
 
     private fun List<AccessibilityWindowInfo>.isUnreadable() = any { it.id == coveredWindow && it.root == null }
@@ -310,8 +311,8 @@ class GuardService : AccessibilityService() {
     private fun goToStories() {
         coverer.onStoriesAsked(SystemClock.elapsedRealtime())
         val window = windows.find { it.id == coveredWindow }
-        val screen = window?.root?.let { NodeScreen(it, Target.INSTAGRAM, boundsOf(window).toBox()) }
-        val isClicked = (screen?.let(::homeTabIn) as? Node)?.click()
+        val screen = window?.root?.let { NodeScreen(it, Target.INSTAGRAM, boundsOf(it)) }
+        val isClicked = (screen?.let(::homeTab) as? Node)?.click()
         Probe.note { "stories asked, clicked=$isClicked" }
         handler.removeCallbacks(checkStories)
         handler.postDelayed(checkStories, Coverer.STORIES_WAIT_MS + CLOCK_SLACK_MS)
@@ -321,6 +322,9 @@ class GuardService : AccessibilityService() {
         filterNot { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.title?.toString() in ownWindows }
 
     private fun markOf(window: AccessibilityWindowInfo) = listOf(window.id, window.type, window.layer, window.isFocused, boundsOf(window))
+
+    /** 앱이 열리는 동안 창 목록의 크기는 틀릴 수 있다(예: 3300×0). 노드와 같은 곳에서 읽어야 서로 맞는다. */
+    private fun boundsOf(root: AccessibilityNodeInfo) = Rect().also(root::getBoundsInScreen).toBox()
 
     private fun boundsOf(window: AccessibilityWindowInfo) = Rect().also(window::getBoundsInScreen)
 
@@ -336,9 +340,10 @@ class GuardService : AccessibilityService() {
         val window = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
         val root = window?.root ?: return null
         val name = root.packageName?.toString() ?: return null
-        val bounds = boundsOf(window)
-        val target = guarded(name) ?: return Seen(Look(null, null, window.id), bounds, name)
-        return Seen(Look(target, detect(NodeScreen(root, target, bounds.toBox())), window.id), bounds, name)
+        val bounds = Rect().also(root::getBoundsInScreen)
+        val target = guarded(name) ?: return Seen(Look(null, null, window.id, hasHomeTab = false), bounds, name)
+        val screen = NodeScreen(root, target, bounds.toBox())
+        return Seen(Look(target, detect(screen), window.id, hasHomeTab = homeTab(screen) != null), bounds, name)
     }
 
     private fun guarded(packageName: CharSequence?) = Target.of(packageName)?.takeIf { target -> store.saved.value.working.any { it.target == target && !it.isCover } }
