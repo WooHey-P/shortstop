@@ -2,6 +2,8 @@ package app.shortstop
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -13,6 +15,8 @@ import app.shortstop.core.Block
 import app.shortstop.core.Consent
 import app.shortstop.core.Target
 import app.shortstop.guard.GuardService
+import java.io.File
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +38,7 @@ class GuardServiceTest {
     fun setUp() {
         val version = shell("dumpsys package $INSTAGRAM").lines().find { "versionName=" in it }.orEmpty()
         assumeTrue("fixture가 설치되어 있어야 한다", "fixture" in version)
+        shell("appops set $INSTAGRAM SYSTEM_ALERT_WINDOW allow")
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         store.setConsent(Consent.GIVEN)
         Block.entries.forEach { store.switch(it, it in Block.DEFAULT) }
@@ -193,7 +198,7 @@ class GuardServiceTest {
 
     private fun overlays() = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
 
-    private fun curtain() = overlays().find { it.title?.toString() != appContext.getString(R.string.cover_window) }
+    private fun curtain() = overlays().find { it.title?.toString() !in setOf(R.string.cover_window, R.string.cover_part_window).map(appContext::getString) }
 
     /** 덮개의 자리. 없으면 null. */
     private fun cover(): Rect? = overlays().find { it.title?.toString() == appContext.getString(R.string.cover_window) }?.let(::boundsOf)
@@ -204,7 +209,7 @@ class GuardServiceTest {
 
     /** 앱이 열리는 동안에는 좌표가 밀려 있으므로 볼 때마다 새로 잰다. */
     private fun waitForCover(top: () -> Int?) {
-        val fits = { cover()?.let { it.top == top() && it.bottom == boundsOf("tab_bar")?.top } == true }
+        val fits = { cover()?.let { it.top == top() && it.bottom in listOf(boundsOf("tab_bar")?.top, boundsOf("feed_tab")?.top) } == true }
         if (!comesTrue(8_000, fits)) throw AssertionError("덮개 ${cover()}, 기대 ${top()}–${boundsOf("tab_bar")?.top}")
     }
 
@@ -291,6 +296,71 @@ class GuardServiceTest {
         assertNotNull(find("explore_action_bar"))
         shell("input tap ${boundsOf("open_search")!!.centerX()} ${boundsOf("open_search")!!.centerY()}")
         assertStaysUncovered("검색 입력")
+    }
+
+    /** 오너의 실기기처럼 메뉴가 안쪽으로 떠 있고, 화면 양옆에 제스처용 시스템 창이 있다. */
+    @Test
+    fun 양끝과_떠_있는_메뉴_둘레까지_덮고_탭은_눌린다() {
+        store.switch(Block.FEED, true)
+        listOf("feed" to "reels_tray_container", "explore" to "explore_action_bar").forEach { (start, anchor) ->
+            launch("--es start $start --ez floating true --ez edges true")
+            waitUntil("$start 덮개") { cover() != null }
+            assertNoPosts(start)
+            val before = boundsOf(anchor)
+            val (width, height) = appContext.resources.displayMetrics.run { widthPixels to boundsOf("tab_bar")!!.bottom }
+            val menu = boundsOf("feed_tab")!!
+            listOf(8 to height / 2, width - 8 to height / 2, 8 to menu.centerY(), width - 8 to menu.centerY(), width / 2 to menu.top - 12).forEach { (x, y) ->
+                shell("input swipe $x $y $x ${y - 500} 200")
+            }
+            SystemClock.sleep(SETTLED)
+            assertEquals(start, before, boundsOf(anchor))
+            assertNoPosts("$start 가장자리를 민 뒤")
+            touch("profile_tab")
+            assertStaysUncovered("프로필")
+            touch("feed_tab")
+            waitForCover(underStories)
+        }
+    }
+
+    @Test
+    fun 넘겨서_메뉴와_위_막대가_움직여도_홈과_탐색에서는_계속_덮는다() {
+        store.switch(Block.FEED, true)
+        val menus = listOf("", "--es onScroll hide", "--es onScroll shrink", "--es onScroll hide --ez hideSelected true")
+        listOf("--es start feed", "--es start explore --ez loose true").forEach { start ->
+            menus.forEach { menu ->
+                val way = "$start --ez floating true --ez edges true $menu"
+                launch(way)
+                waitUntil("$way 덮개") { cover() != null }
+                repeat(3) {
+                    find("scroller")!!.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    repeat(10) {
+                        assertNotNull("$way 에서 걷혔다", cover())
+                        SystemClock.sleep(50)
+                    }
+                }
+                assertNoPosts(way)
+            }
+        }
+    }
+
+    /** 가장자리 창은 닿는 동안 화면만큼 커진다. 그것을 알림창처럼 비켜서면 손이 닿을 때마다 덮개가 걷힌다. */
+    /** 창의 좌표가 맞아도 화면에는 틈이 있을 수 있다. 실제로 그려진 것에 게시물 색이 남았는지 본다. */
+    private fun assertNoPosts(what: String) {
+        if (!comesTrue(3_000) { postPixels(what) == 0 }) throw AssertionError("$what: 게시물이 ${postPixels(what)}픽셀 보인다")
+    }
+
+    private fun postPixels(what: String): Int {
+        val shot = automation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        File(appContext.externalCacheDir, "${what.replace(Regex("[^가-힣a-zA-Z]+"), "_")}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val pixels = IntArray(shot.width * shot.height).also { shot.getPixels(it, 0, shot.width, 0, 0, shot.width, shot.height) }
+        return pixels.count { Color.blue(it) > 150 && Color.red(it) < 40 && Color.green(it) < 130 }
+    }
+
+    /** 접근성 행동이 아니라 그 자리를 실제로 만진다. */
+    private fun touch(id: String) {
+        val at = boundsOf(id)!!
+        shell("input tap ${at.centerX()} ${at.centerY()}")
+        SystemClock.sleep(200)
     }
 
     @Test

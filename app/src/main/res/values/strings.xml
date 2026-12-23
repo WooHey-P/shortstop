@@ -16,6 +16,7 @@
 
     <!-- 덮개 -->
     <string name="cover_window">숏스톱이 가린 곳</string>
+    <string name="cover_part_window">숏스톱이 가린 둘레</string>
     <string name="cover_explore">검색만 남겨 두었어요.</string>
     <string name="cover_feed">스토리만 남겨 두었어요.</string>
     <string name="cover_stories">스토리 보기</string>
@@ -141,7 +142,7 @@
     <string name="help_limits_title">알아 둘 한계</string>
     <string name="help_limits">브라우저에서 여는 릴스와 쇼츠, Instagram Lite, 피드 안에서 바로 재생되는 짧은 영상은 막지 않습니다. 홈 피드 가리기를 켜면 피드의 영상도 가려집니다. 친구가 메시지로 보낸 릴스는 막습니다. 넘기면 다음 릴스가 이어지기 때문입니다. 잠깐 열어 둔 시간이 끝날 때 쇼츠 탭 안에서 채널을 보고 있었다면 YouTube 홈으로 돌아갑니다.</string>
     <string name="help_cover_limits_title">가리기의 한계</string>
-    <string name="help_cover_limits">덮개는 화면만 가립니다. 가려진 영상이 뒤에서 재생될 수 있고, Instagram에서 소리를 켜 두었다면 들릴 수 있습니다. 그럴 때는 Instagram에서 음소거하세요. TalkBack은 가려진 게시물을 읽을 수 있습니다. 화면을 옮길 때 게시물이 잠깐 보일 수 있고, 떠 있는 하단 메뉴의 둘레로 조금 비칠 수 있습니다. 팔로잉과 즐겨찾기 피드, 해시태그, 검색 결과, 게시물 하나를 연 화면은 가리지 않습니다.</string>
+    <string name="help_cover_limits">덮개는 화면만 가립니다. 가려진 영상이 뒤에서 재생될 수 있고, Instagram에서 소리를 켜 두었다면 들릴 수 있습니다. 그럴 때는 Instagram에서 음소거하세요. TalkBack은 가려진 게시물을 읽을 수 있습니다. 화면을 옮기거나 스토리 줄을 밀어 올릴 때 게시물이 잠깐 보일 수 있습니다. 팔로잉과 즐겨찾기 피드, 해시태그, 검색 결과, 게시물 하나를 연 화면은 가리지 않습니다.</string>
 
     <!-- 앱 정보 -->
     <string name="about_title">앱 정보</string>

@@ -30,4 +30,6 @@
     <item name="open_search" type="id" />
     <item name="open_sheet" type="id" />
     <item name="open_dialog" type="id" />
+    <item name="grid_card_layout_container" type="id" />
+    <item name="scroller" type="id" />
 </resources>

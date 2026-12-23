@@ -6,51 +6,100 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.shortstop.R
 import app.shortstop.core.Block
-import app.shortstop.core.CoverPlan
+import app.shortstop.core.Box
+import app.shortstop.core.CoverLayout
 
-/** 게시물 자리에 놓는 조용한 덮개. 움직이지 않고, 필요할 때만 `스토리 보기`가 있다. */
+/**
+ * 게시물 자리에 놓는 조용한 덮개. 움직이지 않고, 필요할 때만 `스토리 보기`가 있다.
+ *
+ * 자리가 바뀌면 떠 있는 창의 크기와 내용만 바꾼다. 새 창으로 갈아 끼우면 새것이 화면에 나오기 전에 옛것이 사라져 게시물이
+ * 드러난다.
+ */
 class CoverWindow(private val service: AccessibilityService, private val onStories: () -> Unit) {
     private val windowManager = service.getSystemService(WindowManager::class.java)
     private val title = service.getString(R.string.cover_window)
-    private var view: CoverView? = null
-    private var plan: CoverPlan? = null
+    private val partTitle = service.getString(R.string.cover_part_window)
+    private var main: FrameLayout? = null
+    private var frame: FrameView? = null
+    private var blocked = emptyList<View>()
+    private var layout: CoverLayout? = null
 
     /** 다크 모드나 글자 크기가 바뀌면 다시 만든다. */
     private var drawnFor: Configuration? = null
-    val isShown get() = view != null
+    val isShown get() = main != null
 
-    fun show(next: CoverPlan) {
+    fun show(next: CoverLayout) {
         val config = service.resources.configuration
-        if (next == plan && config == drawnFor) return
-        val area = Rect(next.area.left, next.area.top, next.area.right, next.area.bottom)
+        if (next == layout && config == drawnFor) return
         // 자리가 낮으면 문장부터 뺀다. 버튼까지 못 넣는데 덮으면 스토리로 돌아갈 수 없다.
-        val fresh = listOf(true, false)
+        val content = listOf(true, false)
             .map { saysWhy -> CoverView(service, next, saysWhy, config.isNight, onStories) }
-            .firstOrNull { it.neededHeight(area.width()) <= area.height() }
+            .firstOrNull { it.neededHeight(next.area.width) <= next.area.height }
             ?: return hide()
-        val old = view
-        if (runCatching { windowManager.addView(fresh, overlayParams(title, area)) }.isFailure) return hide()
-        // 새것을 얹은 뒤에 걷어야 그 사이로 게시물이 보이지 않는다.
-        old?.let(windowManager::removeView)
-        view = fresh
-        plan = next
+        val isPlaced = runCatching {
+            val holder = main ?: FrameLayout(service)
+            holder.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (holder.childCount > 1) holder.removeViewAt(0)
+            place(holder, title, next.area)
+            main = holder
+            placeFrame(next, content.paper)
+            placeBlocked(next.blocked)
+        }.isSuccess
+        if (!isPlaced) return hide()
+        layout = next
         drawnFor = Configuration(config)
     }
 
+    private fun placeFrame(next: CoverLayout, paper: Int) {
+        val box = next.frame
+        if (box == null) {
+            frame?.let(windowManager::removeView)
+            frame = null
+            return
+        }
+        val view = frame ?: FrameView(service)
+        view.draw(box, next.menu, paper)
+        place(view, partTitle, box, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        frame = view
+    }
+
+    private fun placeBlocked(boxes: List<Box>) {
+        blocked.drop(boxes.size).forEach(windowManager::removeView)
+        blocked = blocked.take(boxes.size)
+        boxes.forEachIndexed { index, box ->
+            val view = blocked.getOrNull(index) ?: View(service)
+            place(view, partTitle, box)
+            if (index == blocked.size) blocked += view
+        }
+    }
+
+    private fun place(view: View, name: String, box: Box, extraFlags: Int = 0) {
+        val params = overlayParams(name, Rect(box.left, box.top, box.right, box.bottom)).apply { flags = flags or extraFlags }
+        // 둘레의 창에는 화면 읽기가 짚을 것이 없다. 문장과 버튼은 큰 창에만 있다.
+        if (name == partTitle) view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        if (view.parent == null) windowManager.addView(view, params) else windowManager.updateViewLayout(view, params)
+    }
+
     fun hide() {
-        view?.let(windowManager::removeView)
-        view = null
-        plan = null
+        (listOfNotNull(main, frame) + blocked).forEach(windowManager::removeView)
+        main = null
+        frame = null
+        blocked = emptyList()
+        layout = null
     }
 
     private val Configuration.isNight get() = uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -59,12 +108,13 @@ class CoverWindow(private val service: AccessibilityService, private val onStori
 @SuppressLint("ViewConstructor")
 private class CoverView(
     context: Context,
-    plan: CoverPlan,
+    plan: CoverLayout,
     saysWhy: Boolean,
     isNight: Boolean,
     onStories: () -> Unit,
 ) : LinearLayout(context) {
     private val ink = context.getColor(if (isNight) R.color.chalk else R.color.ink)
+    val paper = context.getColor(if (isNight) R.color.night else R.color.chalk)
     private val linePaint = Paint().apply { color = ink }
     private val ballPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.clay) }
     private val ballRadius = dp(9f)
@@ -74,7 +124,7 @@ private class CoverView(
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(context.getColor(if (isNight) R.color.night else R.color.chalk))
+        setBackgroundColor(paper)
         setWillNotDraw(false)
         addView(View(context), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(mark, LayoutParams(LayoutParams.MATCH_PARENT, (ballRadius * 2 + lineHeight).toInt()))
@@ -118,6 +168,26 @@ private class CoverView(
         canvas.drawRect(0f, line, width.toFloat(), line + lineHeight, linePaint)
         canvas.drawCircle(width - dp(52f), line - ballRadius, ballRadius, ballPaint)
     }
+}
+
+/** 떠 있는 하단 메뉴의 둘레. 메뉴 자리만 둥글게 비운다. 그리기만 하므로 조금 넘쳐도 탭은 눌린다. */
+private class FrameView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shape = Path()
+
+    fun draw(frame: Box, menu: Box?, paper: Int) {
+        paint.color = paper
+        shape.reset()
+        shape.fillType = Path.FillType.EVEN_ODD
+        shape.addRect(0f, 0f, frame.width.toFloat(), frame.height.toFloat(), Path.Direction.CW)
+        if (menu != null) {
+            val hole = RectF(menu.left.toFloat(), menu.top.toFloat(), menu.right.toFloat(), menu.bottom.toFloat()).apply { offset(-frame.left.toFloat(), -frame.top.toFloat()) }
+            shape.addRoundRect(hole, hole.height() / 2, hole.height() / 2, Path.Direction.CW)
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) = canvas.drawPath(shape, paint)
 }
 
 private val asButton = object : View.AccessibilityDelegate() {

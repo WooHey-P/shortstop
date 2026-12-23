@@ -1,16 +1,20 @@
 package fixture
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -32,7 +36,10 @@ import android.widget.TextView
  * - `loadMs`: 뷰어의 뿌리만 먼저 뜨고 영상 목록은 이만큼 뒤에 붙는 경우.
  * - `slideMs`: 뷰어가 화면 밖에서 밀려 들어오는 경우. 이동은 접근성 이벤트를 만들지 않는다.
  * - `blinkMs`: 뷰어가 잠깐 보였다가 이만큼 사라진 뒤 이벤트 없이 다시 나타나는 경우.
- * - `floating`: 하단 메뉴가 게시물 위에 둥근 막대로 떠 있는 경우.
+ * - `floating`: 하단 메뉴가 게시물 위에 둥근 막대로 떠 있는 경우. 크기는 실기기 화면의 비율을 따랐다.
+ * - `onScroll`: 내용을 넘기면 하단 메뉴가 사라지거나(hide) 좁아지는(shrink) 경우.
+ * - `loose`: 탐색의 검색창이 썸네일과 함께 밀려 올라가는 경우.
+ * - `edges`: 화면 양옆에 제스처용 시스템 창이 있는 경우. 세로 밀기는 앱에 넘기고, 닿는 동안 화면만큼 커진다.
  * - `deafHome`: 홈에서 홈 탭을 다시 눌러도 맨 위로 가지 않는 경우.
  * - `stay`: 앱에 돌아올 때 보던 화면을 그대로 두는 경우. 없으면 처음 화면부터 시작한다.
  *
@@ -45,6 +52,8 @@ class FakeInstagram : Activity() {
     private var hideSelected = false
     private var stubborn = false
     private val sound by lazy { Sound(this) }
+    private val unit get() = resources.displayMetrics.widthPixels / 1080f
+    private var edges = emptyList<View>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,9 +63,12 @@ class FakeInstagram : Activity() {
     override fun onResume() {
         super.onResume()
         playIfReels()
+        if (intent.getBooleanExtra("edges", false)) edges = listOf(Gravity.LEFT, Gravity.RIGHT).map(::addEdge)
     }
 
     override fun onPause() {
+        edges.forEach(windowManager::removeView)
+        edges = emptyList()
         sound.stop()
         super.onPause()
     }
@@ -172,8 +184,7 @@ class FakeInstagram : Activity() {
     }
 
     /** 위 막대와 스토리 줄이 게시물과 함께 밀려 올라간다. */
-    private fun feed() = ScrollView(this).apply {
-        isVerticalScrollBarEnabled = false
+    private fun feed() = scroller().apply {
         addView(
             column(
                 bar(R.id.main_feed_action_bar, R.id.open_sheet to ::openSheet, R.id.open_dialog to ::openDialog),
@@ -209,35 +220,36 @@ class FakeInstagram : Activity() {
             id = R.id.row_feed_profile_header
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 160)
         },
-        label("게시물 $index", Color.HSVToColor(floatArrayOf(index * 47f % 360, 0.6f, 0.7f))).apply {
+        label("게시물 $index", postColor(index)).apply {
             id = R.id.media_group
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1_200)
         },
     )
 
-    private fun explore() = column(
-        LinearLayout(this).apply {
-            id = R.id.explore_action_bar
-            setPadding(20, 10, 20, 10)
-            addView(button("open_search") { open(Page.SEARCH) }.apply { id = R.id.open_search }, LinearLayout.LayoutParams(0, 140, 1f))
-            addView(button("open_dialog") { openDialog() }.apply { id = R.id.open_dialog })
-        },
-        ScrollView(this).apply {
-            addView(
-                column(
-                    *List(30) { row ->
-                        LinearLayout(context).apply {
-                            repeat(3) { cell ->
-                                val color = Color.HSVToColor(floatArrayOf((row * 3 + cell) * 31f % 360, 0.5f, 0.8f))
-                                val thumb = label("${row * 3 + cell}", color).apply { setOnClickListener { open(Page.POST) } }
-                                addView(thumb, LinearLayout.LayoutParams(0, 420, 1f).apply { setMargins(2, 2, 2, 2) })
-                            }
-                        }
-                    }.toTypedArray(),
-                ),
-            )
-        },
-    )
+    private fun explore(): View {
+        val isLoose = intent.getBooleanExtra("loose", false)
+        val grid = scroller()
+        grid.addView(column(*listOfNotNull(if (isLoose) exploreBar() else null).toTypedArray(), thumbs()))
+        return if (isLoose) grid else column(exploreBar(), grid)
+    }
+
+    private fun exploreBar() = LinearLayout(this).apply {
+        id = R.id.explore_action_bar
+        setPadding(20, 10, 20, 10)
+        addView(button("open_search") { open(Page.SEARCH) }.apply { id = R.id.open_search }, LinearLayout.LayoutParams(0, 140, 1f))
+        addView(button("open_dialog") { openDialog() }.apply { id = R.id.open_dialog })
+    }
+
+    private fun thumbs() = column(*Array(30, ::thumbRow))
+
+    private fun thumbRow(row: Int) = LinearLayout(this).apply {
+        id = R.id.grid_card_layout_container
+        repeat(3) { cell ->
+            val index = row * 3 + cell
+            val thumb = label("$index", postColor(index)).apply { setOnClickListener { open(Page.POST) } }
+            addView(thumb, LinearLayout.LayoutParams(0, 420, 1f).apply { setMargins(2, 2, 2, 2) })
+        }
+    }
 
     private fun titled(page: Page) = column(
         label(if (page == Page.PROFILE) "프로필" else "게시물", Color.BLACK).apply {
@@ -293,11 +305,59 @@ class FakeInstagram : Activity() {
     private fun floating(pill: LinearLayout) = FrameLayout(this).apply {
         id = R.id.tab_bar
         pill.background = GradientDrawable().apply {
-            cornerRadius = 100f
-            setColor(Color.argb(230, 25, 25, 25))
+            cornerRadius = 74 * unit
+            setColor(Color.rgb(25, 25, 25))
         }
-        addView(pill, FrameLayout.LayoutParams(MATCH_PARENT, 180).apply { setMargins(40, 10, 40, 140) })
-        layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, 330, Gravity.BOTTOM)
+        pill.setPadding(px(14), 0, px(14), px(12))
+        addView(pill, FrameLayout.LayoutParams(MATCH_PARENT, px(147)).apply { setMargins(px(42), px(23), px(42), 0) })
+        layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, px(293), Gravity.BOTTOM)
+    }
+
+    private fun px(value: Int) = (value * unit).toInt()
+
+    /** 화면 검사가 게시물을 다른 것과 헷갈리지 않게 파란색만 쓴다. */
+    private fun postColor(index: Int) = Color.rgb(0, if (index % 2 == 0) 60 else 90, 220)
+
+    private fun scroller() = ScrollView(this).apply {
+        isVerticalScrollBarEnabled = false
+        id = R.id.scroller
+        setOnScrollChangeListener { _, _, y, _, _ -> moveMenu(isAway = y > 0) }
+    }
+
+    private fun moveMenu(isAway: Boolean) {
+        val bar = findViewById<View>(R.id.tab_bar) ?: return
+        when (intent.getStringExtra("onScroll")) {
+            "hide" -> bar.visibility = if (isAway) View.INVISIBLE else View.VISIBLE
+            "shrink" -> {
+                val pill = (bar as FrameLayout).getChildAt(0)
+                pill.layoutParams = (pill.layoutParams as FrameLayout.LayoutParams).apply {
+                    val side = px(if (isAway) 200 else 42)
+                    setMargins(side, px(23), side, 0)
+                }
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
+    private fun addEdge(side: Int): View {
+        val edge = View(this)
+        val params = WindowManager.LayoutParams(
+            px(60), MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT,
+        ).apply { gravity = side }
+        var lastY = 0
+        edge.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> params.width = MATCH_PARENT
+                MotionEvent.ACTION_MOVE -> findViewById<View>(R.id.scroller)?.scrollBy(0, lastY - event.rawY.toInt())
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> params.width = px(60)
+            }
+            lastY = event.rawY.toInt()
+            windowManager.updateViewLayout(edge, params)
+            true
+        }
+        windowManager.addView(edge, params)
+        return edge
     }
 
     private val tabPages = listOf(
@@ -309,6 +369,7 @@ class FakeInstagram : Activity() {
     )
 
     private fun tabs(current: Page) = LinearLayout(this).apply {
+        isBaselineAligned = false
         tabPages.forEach { (tabId, page) ->
             addView(
                 Button(context).apply {

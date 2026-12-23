@@ -77,6 +77,8 @@ Scrolless, AwayDoomscrollin', Shorts-Blocker는 모두 접근성으로 화면을
 
 덤프는 2026-12-23에 받은 것이다. 견주는 데 쓴 최소한의 id와 위치는 `core/src/test`의 `CoverTest`에 옮겼다.
 
-모르는 것: 오너의 Instagram 버전, 떠 있는 메뉴에서 스크롤할 때 메뉴가 움직이는지, 홈 탭을 다시 누르면 맨 위로 가는지(다른 프로젝트의 설명으로만 읽었다), 가려진 영상이 멈추는지.
+오너 화면에서 본 것(0.2.1): 하단 메뉴는 양옆과 아래가 떨어진 둥근 막대이고, 스크롤하면 메뉴와 위 막대가 움직인다. 0.2.0의 덮개 양옆에는 폭의 5.6%쯤 되는 틈이 있었다.
+
+모르는 것: 오너의 Instagram 버전, 홈 탭을 다시 누르면 맨 위로 가는지(다른 프로젝트의 설명으로만 읽었다), 가려진 영상이 멈추는지.
 
 접근성 서비스가 읽는 창 목록은 서비스 안에 캐시되고, 시스템은 `TYPE_WINDOWS_CHANGED`를 요청하지 않은 서비스에도 캐시를 맞추려고 보낸다(Android 36 소스의 `AccessibilityCache.CACHE_CRITICAL_EVENTS_MASK`, `AccessibilityInteractionClient.getWindowsOnAllDisplays`). 자주 물어봐도 싸다고 보고 실제로 잰다.

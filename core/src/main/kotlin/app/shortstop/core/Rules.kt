@@ -64,9 +64,17 @@ internal object CoverIds {
     const val TAB_BAR = "tab_bar"
     const val FEED_TAB = "feed_tab"
     const val PROFILE_TAB = "profile_tab"
+    const val SEARCH_TAB = "search_tab"
+    val OTHER_TABS = listOf("clips_tab", "direct_tab", PROFILE_TAB)
+
+    /** 탐색의 썸네일 한 줄. 해시태그와 검색 결과에도 있다. */
+    const val GRID = "grid_card_layout_container"
 
     /** 이것이 보이면 홈이나 탐색 위에 시트가 떠 있거나 거기서 들어간 다른 화면이다. */
     val NOT_HERE = listOf("bottom_sheet_container", "action_bar_title")
+
+    /** 탐색의 위 막대 없이 이것이 보이면 검색, 스토리, 메시지로 떠난 것이다. */
+    val LEFT = listOf("action_bar_search_edit_text", "row_search_edit_text", "search_edit_text", "reel_viewer_root", "reel_viewer_media_container", "inbox_refreshable_thread_list_recyclerview")
 
     const val CONTENT = "swipeable_tab_view_pager"
     val STORIES = listOf("reels_tray_container", "overlay_stories_tray_container")
