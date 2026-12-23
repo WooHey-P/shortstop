@@ -43,13 +43,13 @@ class GuardServiceTest {
     fun tearDown() {
         // 건너뛴 테스트에도 불린다. 바꾼 것이 없으면 아무것도 건드리지 않는다.
         val servicesBefore = servicesBefore ?: return
-        if (servicesBefore == "null" || servicesBefore.isEmpty()) {
-            shell("settings delete secure enabled_accessibility_services")
-        } else {
+        shell("settings delete secure enabled_accessibility_services")
+        val isOff = comesTrue(5_000) { !GuardService.isConnected.value }
+        shell("am force-stop $INSTAGRAM")
+        if (servicesBefore != "null" && servicesBefore.isNotEmpty()) {
             shell("settings put secure enabled_accessibility_services $servicesBefore")
         }
-        waitUntil("서비스 끊김") { !GuardService.isConnected.value }
-        shell("am force-stop $INSTAGRAM")
+        assertTrue("서비스 끊김", isOff)
     }
 
     @Test
@@ -74,12 +74,15 @@ class GuardServiceTest {
 
     @Test
     fun 쓰던_앱에_릴스로_다시_들어와도_앱을_닫지_않는다() {
-        launch()
-        leave()
-        launch("--es start clips --ez hideSelected true")
-        waitUntil("피드") { isOn("open_feed_reel") }
-        SystemClock.sleep(SETTLED)
-        assertTrue(isOn("open_feed_reel"))
+        // 0.4초는 손으로 낼 수 있는 가장 빠른 왕복쯤이다. 서비스가 떠난 것을 아직 따라잡는 중일 수 있다.
+        listOf(400, 400, SETTLED).forEach { away ->
+            launch()
+            leave(away)
+            launch("--es start clips --ez hideSelected true")
+            waitUntil("피드") { isOn("open_feed_reel") }
+            SystemClock.sleep(SETTLED)
+            assertTrue(isOn("open_feed_reel"))
+        }
     }
 
     @Test
@@ -234,10 +237,10 @@ class GuardServiceTest {
      * 홈 화면으로 나가 서비스가 흉내 앱을 더 읽지 않을 때까지 기다린다. 읽히는 중인 앱을 종료하면 시스템이 답을 5초
      * 기다리고, 0.1초 안에 되돌아오면 앱이 초점을 잃은 줄도 모른다. 둘 다 사람이 쓸 때는 없는 일이다.
      */
-    private fun leave() {
+    private fun leave(quiet: Long = SETTLED) {
         shell("input keyevent KEYCODE_HOME")
         waitUntil("홈 화면") { find("swipeable_tab_view_pager") == null }
-        SystemClock.sleep(SETTLED)
+        SystemClock.sleep(quiet)
     }
 
     private fun isOnReels() = find("open_feed_reel") == null && find("clips_video_container") != null
