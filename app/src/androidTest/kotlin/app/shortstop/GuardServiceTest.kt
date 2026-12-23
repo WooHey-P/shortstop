@@ -211,6 +211,17 @@ class GuardServiceTest {
 
     private fun waitForNoCover(what: String) = waitUntil("$what 덮개 없음") { cover() == null }
 
+    /** Android 10은 화면이 꺼진 동안 접근성 창 목록을 갱신하지 않는다. 그때는 시스템이 실제로 가진 창을 본다. */
+    private fun hasCoverWindow() = appContext.getString(R.string.cover_window) in shell("dumpsys window windows")
+
+    private fun assertStaysOffWhileAsleep(what: String) {
+        waitUntil("$what 덮개 없음") { !hasCoverWindow() }
+        repeat(8) {
+            assertFalse(what, hasCoverWindow())
+            SystemClock.sleep(100)
+        }
+    }
+
     /** 잠깐 사라졌다가 다시 뜨지 않는지도 본다. */
     private fun assertStaysUncovered(what: String) {
         waitForNoCover(what)
@@ -349,14 +360,15 @@ class GuardServiceTest {
     fun 화면이_꺼지면_걷고_켜지면_다시_덮는다() {
         launch("--es start explore")
         waitUntil("덮개") { cover() != null }
+        assertTrue(hasCoverWindow())
         shell("input keyevent KEYCODE_SLEEP")
-        assertStaysUncovered("화면 꺼짐")
+        assertStaysOffWhileAsleep("화면 꺼짐")
         // 잠긴 동안 설정이 바뀌어도 띄우지 않는다.
         store.switch(Block.FEED, true)
-        assertStaysUncovered("꺼진 채 설정 변경")
+        assertStaysOffWhileAsleep("꺼진 채 설정 변경")
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
-        waitUntil("덮개") { cover() != null }
+        waitUntil("덮개") { hasCoverWindow() && cover() != null }
     }
 
     @Test
