@@ -9,8 +9,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.shortstop.CoverOffer
 import app.shortstop.R
+import app.shortstop.core.Block
 
 @Composable
 fun IntroScreen(onNext: () -> Unit) = Page(
@@ -29,11 +29,11 @@ fun IntroScreen(onNext: () -> Unit) = Page(
     },
 )
 
-/** Play 정책의 눈에 띄는 고지. 다른 안내와 섞지 않고, 뒤로 가기는 동의가 아니다. [offer]는 예전 고지에 동의한 사람에게 온다. */
+/** Play 정책의 눈에 띄는 고지. 다른 안내와 섞지 않고, 뒤로 가기는 동의가 아니다. [turnsOn]은 예전 고지에 동의한 사람에게만 온다. */
 @Composable
 fun DisclosureScreen(
     alreadyAgreed: Boolean,
-    offer: CoverOffer,
+    turnsOn: Set<Block>?,
     serviceAlreadyOn: Boolean,
     onAnswer: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -49,10 +49,12 @@ fun DisclosureScreen(
             Passage(R.string.disclosure_windows_title, R.string.disclosure_windows)
             Passage(R.string.disclosure_not_title, R.string.disclosure_not)
             Passage(R.string.disclosure_keep_title, R.string.disclosure_keep)
-            when (offer) {
-                CoverOffer.NONE -> null
-                CoverOffer.EXPLORE_TURNS_ON -> R.string.disclosure_agree_explore
-                CoverOffer.NOTHING_TURNS_ON -> R.string.disclosure_agree_nothing
+            when (turnsOn) {
+                null -> null
+                setOf(Block.EXPLORE, Block.FEED) -> R.string.disclosure_agree_both
+                setOf(Block.EXPLORE) -> R.string.disclosure_agree_explore
+                setOf(Block.FEED) -> R.string.disclosure_agree_feed
+                else -> R.string.disclosure_agree_nothing
             }?.let { Passage(R.string.disclosure_agree_title, it) }
             Spacer(Modifier.height(32.dp))
         }

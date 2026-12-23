@@ -66,6 +66,10 @@ class AppModel(private val store: Store, private val device: Device) : ViewModel
     /** 새 고지에 동의하면 켤 것. 고지로 보낸 스위치를 다시 누르지 않게 한다. */
     private var turnOnAfterAgreeing: Block? = null
 
+    /** 새 고지에 동의하면 켜져 있을 가리기. 알릴 것이 없으면 null이다. */
+    val turnsOnByAgreeing: Set<Block>?
+        get() = if (home.offer == CoverOffer.NONE) null else (store.saved.value.switchedOn + setOfNotNull(turnOnAfterAgreeing)).filter { it.isCover }.toSet()
+
     /** 화면이 보이는 동안 자주 부른다. 권한과 설치 여부는 앱 밖에서 바뀌고 알려 주지 않는다. */
     fun refresh() {
         home = readHome()

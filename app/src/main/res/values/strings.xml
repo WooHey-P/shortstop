@@ -38,6 +38,8 @@
     <string name="disclosure_keep">읽은 구조는 바로 버립니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱만 이 기기에 남습니다.</string>
     <string name="disclosure_agree_title">동의하면</string>
     <string name="disclosure_agree_explore">탐색 가리기가 켜집니다. 홈 피드는 따로 켤 수 있습니다. 동의하지 않아도 릴스와 쇼츠는 지금처럼 막습니다.</string>
+    <string name="disclosure_agree_both">탐색과 홈 피드 가리기가 켜집니다. 동의하지 않아도 릴스와 쇼츠는 지금처럼 막습니다.</string>
+    <string name="disclosure_agree_feed">홈 피드 가리기가 켜집니다. 탐색은 따로 켤 수 있습니다. 동의하지 않아도 지금 쓰는 설정은 그대로입니다.</string>
     <string name="disclosure_agree_nothing">탐색과 홈 피드 가리기를 켤 수 있습니다. 동의하지 않아도 지금 쓰는 설정은 그대로입니다.</string>
     <string name="disclosure_agree">동의하고 계속</string>
     <string name="disclosure_decline">동의하지 않기</string>

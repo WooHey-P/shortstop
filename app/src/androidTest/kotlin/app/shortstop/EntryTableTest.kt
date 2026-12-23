@@ -332,9 +332,20 @@ class EntryTableTest {
     fun U_스위치를_누르면_고지로_가고_동의하면_그것이_켜진다() {
         openUpdated()
         switch("Instagram 홈 피드").performClick()
+        rule.onNodeWithText("탐색과 홈 피드 가리기가 켜집니다", substring = true).assertExists()
         button("동의하고 계속").performClick()
         switch("Instagram 홈 피드").assertIsOn()
         switch("Instagram 탐색").assertIsOn()
+    }
+
+    @Test
+    fun U_Instagram을_꺼_두었던_사람이_홈_피드를_누르면_고지가_홈_피드만_켜진다고_한다() {
+        openUpdated(setOf(Target.YOUTUBE))
+        switch("Instagram 홈 피드").performClick()
+        rule.onNodeWithText("홈 피드 가리기가 켜집니다. 탐색은 따로", substring = true).assertExists()
+        button("동의하고 계속").performClick()
+        switch("Instagram 홈 피드").assertIsOn()
+        switch("Instagram 탐색").assertIsOff()
     }
 
     @Test
