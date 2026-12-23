@@ -35,13 +35,16 @@ class Curtain(private val service: AccessibilityService, private val onLeaving: 
     private var view: CurtainView? = null
     private var target: Target? = null
 
+    /** 걷히는 움직임이 끝나지 않은 막. */
+    private var lifting: CurtainView? = null
+
     /** 분할 화면에서 막이 덮은 자리. 화면 전체를 덮었으면 null. */
     private var splitArea: Rect? = null
     private var shownAt = 0L
     val isShown get() = view != null
 
     fun show(target: Target, timeUp: Boolean, over: Rect, isSplit: Boolean) {
-        remove()
+        drop()
         val next = CurtainView(service, target, timeUp, over.height())
         next.setOnClickListener { hide() }
         runCatching { windowManager.addView(next, layoutParams(next.title, over, isSplit)) }.onFailure { return }
@@ -65,9 +68,21 @@ class Curtain(private val service: AccessibilityService, private val onLeaving: 
         view = null
         onLeaving()
         if (!ValueAnimator.areAnimatorsEnabled()) return windowManager.removeView(leaving)
+        lifting = leaving
         leaving.animate().translationY(-leaving.height.toFloat()).setDuration(LIFT_MS)
             .setInterpolator(AccelerateInterpolator())
-            .withEndAction { windowManager.removeView(leaving) }
+            .withEndAction { if (lifting === leaving) dropLifting() }
+    }
+
+    /** 화면이 꺼지거나 서비스가 끝나면 움직임을 기다리지 않는다. 기다리면 잠금 화면 위에 남는다. */
+    fun drop() {
+        remove()
+        dropLifting()
+    }
+
+    private fun dropLifting() {
+        lifting?.let(windowManager::removeView)
+        lifting = null
     }
 
     private fun remove() {

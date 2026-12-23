@@ -91,7 +91,7 @@ class GuardService : AccessibilityService() {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return look()
             handler.removeCallbacks(lookNow)
             cancelRecheck()
-            curtain.hide()
+            curtain.drop()
             clearCover()
         }
     }
@@ -146,7 +146,7 @@ class GuardService : AccessibilityService() {
         connection.value = false
         scope?.cancel()
         handler.removeCallbacksAndMessages(null)
-        curtain.hide()
+        curtain.drop()
         clearCover()
     }
 

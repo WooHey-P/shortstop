@@ -217,7 +217,7 @@ class GuardServiceTest {
     private val underStories = { boundsOf("reels_tray_container")?.bottom }
     private val wholeContent = { boundsOf("swipeable_tab_view_pager")?.top }
 
-    private fun waitForNoCover(what: String) = waitUntil("$what 덮개 없음") { cover() == null }
+    private fun waitForNoCover(what: String, timeout: Long = 5_000) = waitUntil("$what 덮개 없음", timeout) { cover() == null }
 
     /** Android 10은 화면이 꺼진 동안 접근성 창 목록을 갱신하지 않는다. 그때는 시스템이 실제로 가진 창을 본다. */
     private fun hasCoverWindow() = appContext.getString(R.string.cover_window) in shell("dumpsys window windows")
@@ -411,6 +411,7 @@ class GuardServiceTest {
         store.closeNow()
         waitUntil("덮개") { cover() != null }
         pressStories()
+        waitForNoCover("돌아가지 못함", timeout = STALLED)
         assertStaysUncovered("돌아가지 못함")
         tap("search_tab")
         waitUntil("탐색 덮개") { cover() != null }
@@ -463,7 +464,7 @@ class GuardServiceTest {
 
     private fun pressStories() {
         val button = { overlays().firstNotNullOfOrNull { it.root?.findAccessibilityNodeInfosByText("스토리 보기")?.firstOrNull() } }
-        waitUntil("스토리 보기") { button() != null }
+        waitUntil("스토리 보기", STALLED) { button() != null }
         assertTrue(button()!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
@@ -556,6 +557,9 @@ class GuardServiceTest {
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
         const val SETTLED = 1_200L
+
+        /** Android 10에서 테스트와 서비스가 함께 화면을 읽으면 드물게 5초 멈춘다. 앱만 돌 때는 보지 못했다(reviews/10). */
+        const val STALLED = 10_000L
         const val NEVER = 4_000L
     }
 }
