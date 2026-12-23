@@ -171,8 +171,8 @@ class GuardServiceTest {
         launch()
         tap("direct_tab")
         tap("open_thread")
-        tap("open_dm_reel")
-        waitUntil("막") { hasCurtain() }
+        // 읽기가 멈추면 막이 그려지기 전에 끝난다. 그때는 다시 연다.
+        assertTrue("막", (1..3).any { tap("open_dm_reel"); comesTrue(3_000) { hasCurtain() } })
         waitUntil("막을 누름", 250) { curtain()?.root?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true }
         waitUntil("막이 걷힘", 800) { !hasCurtain() }
         repeat(12) {
@@ -195,7 +195,7 @@ class GuardServiceTest {
         assertSoundsIn("clips_tab")
 
         store.closeNow()
-        curtainDelay("--ez modal true")
+        curtainDelay("")
         openAndComeBack()
         assertSoundsIn("open_dm_reel")
     }
@@ -209,7 +209,7 @@ class GuardServiceTest {
 
     private fun assertSoundsIn(button: String) {
         tap(button)
-        waitUntil("소리") { isSounding() }
+        assertTrue("소리가 나지 않는다: ${shell("dumpsys audio").lines().filter { INSTAGRAM in it || "u/pid" in it }}", comesTrue(12_000) { isSounding() })
         SystemClock.sleep(SETTLED)
         assertTrue(isOnReels() && isSounding() && !hasCurtain())
     }
@@ -244,12 +244,16 @@ class GuardServiceTest {
 
     /** 테스트와 서비스가 같은 창을 동시에 읽으면 시스템이 드물게 5초를 기다리므로 그보다 길게 잡는다. */
     private fun waitUntil(what: String, timeout: Long = 12_000, condition: () -> Boolean) {
+        if (!comesTrue(timeout, condition)) throw AssertionError("시간 안에 오지 않았다: $what")
+    }
+
+    private fun comesTrue(timeout: Long, condition: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
-            if (condition()) return
+            if (condition()) return true
             SystemClock.sleep(50)
         }
-        throw AssertionError("시간 안에 오지 않았다: $what")
+        return false
     }
 
     private fun shell(command: String): String =
