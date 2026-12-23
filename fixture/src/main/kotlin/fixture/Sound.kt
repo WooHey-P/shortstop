@@ -17,12 +17,11 @@ class Sound(context: Context) {
         .setAudioAttributes(attributes)
         .setOnAudioFocusChangeListener { if (it < 0) stop() }
         .build()
-    private var track: AudioTrack? = null
 
-    fun play() {
-        if (track != null || manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+    // 진짜 플레이어처럼 멈췄다가 이어 쓴다. 매번 새로 만들면 멈춘 상태가 남는 문제를 못 본다.
+    private val track by lazy {
         val tone = ShortArray(RATE) { (sin(2 * PI * 440 * it / RATE) * 3_000).toInt().toShort() }
-        track = AudioTrack.Builder()
+        AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
             .setTransferMode(AudioTrack.MODE_STATIC)
@@ -31,13 +30,20 @@ class Sound(context: Context) {
             .apply {
                 write(tone, 0, tone.size)
                 setLoopPoints(0, tone.size, -1)
-                play()
             }
+    }
+    private var isPlaying = false
+
+    fun play() {
+        if (isPlaying || manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+        track.play()
+        isPlaying = true
     }
 
     fun stop() {
-        track?.release() ?: return
-        track = null
+        if (!isPlaying) return
+        track.pause()
+        isPlaying = false
         manager.abandonAudioFocusRequest(focus)
     }
 

@@ -23,6 +23,8 @@ import android.widget.TextView
  * - `modal`: 메시지의 릴스가 별도 창으로 열리는 경우.
  * - `loadMs`: 뷰어의 뿌리만 먼저 뜨고 영상 목록은 이만큼 뒤에 붙는 경우.
  * - `slideMs`: 뷰어가 화면 밖에서 밀려 들어오는 경우. 이동은 접근성 이벤트를 만들지 않는다.
+ * - `blinkMs`: 뷰어가 잠깐 보였다가 이만큼 사라진 뒤 이벤트 없이 다시 나타나는 경우.
+ * - `stay`: 앱에 돌아올 때 보던 화면을 그대로 두는 경우. 없으면 처음 화면부터 시작한다.
  *
  * 릴스가 보이는 동안 소리를 낸다.
  */
@@ -53,6 +55,7 @@ class FakeInstagram : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("stay", false)) return
         setIntent(intent)
         start(intent)
     }
@@ -172,9 +175,15 @@ class FakeModal : Activity() {
 
 private fun Context.openingViewer(options: Intent): View {
     val slideMs = options.getIntExtra("slideMs", 0)
+    val blinkMs = options.getIntExtra("blinkMs", 0)
+    val aside = resources.displayMetrics.widthPixels.toFloat()
     return viewer(options.getIntExtra("loadMs", 0)).apply {
+        if (blinkMs > 0) {
+            postDelayed({ translationX = aside }, 250)
+            postDelayed({ translationX = 0f }, 250L + blinkMs)
+        }
         if (slideMs == 0) return@apply
-        translationX = resources.displayMetrics.widthPixels.toFloat()
+        translationX = aside
         animate().translationX(0f).setDuration(slideMs.toLong())
     }
 }

@@ -36,6 +36,7 @@ class GuardService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private var lastLookAt = 0L
     private var followUps = 0
+    private var recheckAt = 0L
     private var expiredAt = -EXPIRY_NOTICE_MS
 
     private val lookNow = Runnable { look() }
@@ -119,14 +120,17 @@ class GuardService : AccessibilityService() {
                 recheckAfter(Guard.HOLD_MS + CLOCK_SLACK_MS)
             }
 
-            Step.Vanished -> curtain.hide()
+            Step.Vanished -> {
+                curtain.hide()
+                followUp()
+            }
 
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
             is Step.Act -> {
                 val done = perform(step.move, seen.look.sighting)
                 log("${step.move} on ${step.target}: $done")
-                if (step.isFirst && !curtain.isShownFor(step.target)) show(step.target, seen)
+                if (step.showCurtain) show(step.target, seen)
                 recheckAfter(Guard.SETTLE_MS + CLOCK_SLACK_MS)
             }
 
@@ -140,7 +144,7 @@ class GuardService : AccessibilityService() {
         // 다른 앱의 이벤트는 오지 않으므로 막이 떠 있는 동안은 떠났는지 직접 본다.
         if (curtain.isShown) {
             curtain.keepOnlyOver(seen.packageName, seen.bounds, isSplit())
-            recheckWithin(Guard.SETTLE_MS)
+            recheckWithin(Guard.SETTLE_MS + CLOCK_SLACK_MS)
         }
     }
 
@@ -158,13 +162,14 @@ class GuardService : AccessibilityService() {
     }
 
     private fun recheckAfter(delay: Long) {
+        recheckAt = SystemClock.uptimeMillis() + delay
         handler.removeCallbacks(recheck)
         handler.postDelayed(recheck, delay)
     }
 
-    /** 이미 잡힌 재확인을 뒤로 미루지 않는다. 행동 직후에는 이벤트가 계속 온다. */
+    /** 이미 잡힌 재확인을 앞당길 수는 있어도 뒤로 미루지 않는다. 행동 직후에는 이벤트가 계속 온다. */
     private fun recheckWithin(delay: Long) {
-        if (!handler.hasCallbacks(recheck)) recheckAfter(delay)
+        if (!handler.hasCallbacks(recheck) || SystemClock.uptimeMillis() + delay < recheckAt) recheckAfter(delay)
     }
 
     private class Seen(val look: Look, val bounds: Rect, val packageName: String)

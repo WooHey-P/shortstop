@@ -45,7 +45,7 @@ class GuardTest {
 
     @Test
     fun `전환 중에 옛 화면이 남아 있어도 뒤로 가기는 한 번만 한다`() {
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
         assertEquals(Step.None, look(shorts(), after = 100))
         assertEquals(Step.None, look(otherApp, after = 100))
         assertEquals(Step.None, look(shorts(), after = 100))
@@ -55,27 +55,27 @@ class GuardTest {
 
     @Test
     fun `숏폼 탭에서는 홈 탭을 먼저 누른다`() {
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts(inTab = true)))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts(inTab = true)))
     }
 
     @Test
     fun `그대로면 다음 방법을 쓰고 모두 실패하면 멈춘다`() {
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = false), look(shorts()))
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = false), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = false), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
         assertEquals(Step.GaveUp(YOUTUBE), look(shorts()))
         repeat(5) { assertEquals(Step.None, look(shorts())) }
         assertTrue(guard.isBusy)
         look(otherApp)
         assertFalse(guard.isBusy)
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
     }
 
     @Test
     fun `홈 탭이 안 보이면 뒤로 가기만 두 번 한다`() {
         val viewer = shorts(INSTAGRAM, homeTab = false)
-        assertEquals(Step.Act(INSTAGRAM, BACK, isFirst = true), look(viewer))
-        assertEquals(Step.Act(INSTAGRAM, BACK, isFirst = false), look(viewer))
+        assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(viewer))
+        assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(viewer))
         assertEquals(Step.GaveUp(INSTAGRAM), look(viewer))
     }
 
@@ -83,26 +83,26 @@ class GuardTest {
     fun `뒤로 갔더니 앱을 나갔으면 다음에는 홈 탭을 먼저 누른다`() {
         look(shorts())
         look(otherApp)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
         look(normal)
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts()))
     }
 
     @Test
     fun `열자마자 숏폼이면 뒤로 가기가 앱을 닫으므로 홈 탭을 먼저 누른다`() {
         val firstScreen = shorts(window = 7)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(firstScreen))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(firstScreen))
         assertEquals(Step.Returned(YOUTUBE), look(Look(YOUTUBE, null, 7)))
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(firstScreen))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(firstScreen))
         look(Look(YOUTUBE, null, 7))
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts(window = 8, homeTab = false)))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts(window = 8, homeTab = false)))
     }
 
     @Test
     fun `앱에 다시 들어오자마자 숏폼이면 전에 본 화면을 믿지 않고 홈 탭을 먼저 누른다`() {
         look(normal)
         guard.onEnter(now)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
     }
 
     @Test
@@ -110,7 +110,7 @@ class GuardTest {
         assertEquals(Step.Hold(YOUTUBE), lookOnce(shorts(), after = 1))
         guard.onEnter(now)
         assertEquals(Step.None, lookOnce(shorts(), after = Guard.HOLD_MS - 1))
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(), after = 1))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = false), lookOnce(shorts(), after = 1))
     }
 
     @Test
@@ -118,7 +118,7 @@ class GuardTest {
         repeat(4) { look(shorts()) }
         assertTrue(guard.isBusy)
         guard.onEnter(now)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts(), after = 1))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts(), after = 1))
     }
 
     @Test
@@ -126,9 +126,9 @@ class GuardTest {
         val tab = shorts(inTab = true)
         look(tab)
         guard.onEnter(now + Guard.SETTLE_MS - 1)
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = false), look(tab))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(tab))
         guard.onEnter(now + Guard.SETTLE_MS)
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(tab))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(tab))
     }
 
     @Test
@@ -143,7 +143,7 @@ class GuardTest {
     @Test
     fun `켜지는 중에 하단 탭이 늦게 나타나도 뒤로 가지 않는다`() {
         assertEquals(Step.Hold(YOUTUBE), lookOnce(shorts(window = 7, homeTab = false), after = 1))
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), lookOnce(shorts(window = 7), after = Guard.HOLD_MS))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = false), lookOnce(shorts(window = 7), after = Guard.HOLD_MS))
     }
 
     @Test
@@ -164,21 +164,21 @@ class GuardTest {
     fun `해제로 초기화하면 다시 처음부터 센다`() {
         look(shorts())
         guard.reset()
-        assertEquals(Step.Act(YOUTUBE, BACK, isFirst = true), look(shorts(), after = 1))
+        assertEquals(Step.Act(YOUTUBE, BACK, showCurtain = false), look(shorts(), after = 1))
     }
 
     @Test
     fun `다른 대상 앱의 숏폼으로 옮겨 가면 기다리지 않고 새로 막는다`() {
         look(shorts())
-        assertEquals(Step.Act(INSTAGRAM, BACK, isFirst = true), look(shorts(INSTAGRAM), after = 100))
+        assertEquals(Step.Act(INSTAGRAM, BACK, showCurtain = false), look(shorts(INSTAGRAM), after = 100))
         repeat(3) { look(shorts(INSTAGRAM)) }
-        assertEquals(Step.Act(YOUTUBE, HOME_TAB, isFirst = true), look(shorts()))
+        assertEquals(Step.Act(YOUTUBE, HOME_TAB, showCurtain = true), look(shorts()))
     }
 
     @Test
     fun `나간 곳이 다른 대상 앱이어도 뒤로 가면 나간다는 것을 기억한다`() {
         look(shorts(INSTAGRAM))
         assertEquals(Step.Returned(INSTAGRAM), look(normal, after = 100))
-        assertEquals(Step.Act(INSTAGRAM, HOME_TAB, isFirst = true), look(shorts(INSTAGRAM)))
+        assertEquals(Step.Act(INSTAGRAM, HOME_TAB, showCurtain = true), look(shorts(INSTAGRAM)))
     }
 }

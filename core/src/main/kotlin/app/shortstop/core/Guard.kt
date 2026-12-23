@@ -11,8 +11,8 @@ sealed interface Step {
     /** 돌려보내기 전에 숏폼이 스스로 사라졌다. */
     data object Vanished : Step
 
-    /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. */
-    data class Act(val target: Target, val move: Move, val isFirst: Boolean) : Step
+    /** [move]를 하고 [Guard.SETTLE_MS] 뒤에 새 화면으로 다시 부른다. [showCurtain]은 이번 차단에서 막을 아직 내리지 않았다는 뜻이다. */
+    data class Act(val target: Target, val move: Move, val showCurtain: Boolean) : Step
 
     /** 새 화면에서 숏폼이 사라진 것을 확인했다. */
     data class Returned(val target: Target) : Step
@@ -126,7 +126,7 @@ class Guard {
             return Step.Hold(target)
         }
         state = State.Returning(target, done + move, now)
-        return Step.Act(target, move, isFirst = done.isEmpty())
+        return Step.Act(target, move, showCurtain = done.isEmpty() && !held)
     }
 
     private fun List<Move>.remaining(done: List<Move>): List<Move> {
