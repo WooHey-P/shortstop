@@ -61,7 +61,8 @@ fun App(model: AppModel) {
         }
 
         Screen.DISCLOSURE -> DisclosureScreen(
-            alreadyAgreed = model.hasAgreed,
+            alreadyAgreed = model.coversAgreed,
+            offer = home.offer,
             serviceAlreadyOn = model.isServiceEnabled,
             onAnswer = model::answerDisclosure,
             onBack = model::back,

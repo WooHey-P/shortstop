@@ -17,4 +17,17 @@
     <item name="open_story" type="id" />
     <item name="open_thread" type="id" />
     <item name="open_dm_reel" type="id" />
+    <item name="profile_tab" type="id" />
+    <item name="main_feed_action_bar" type="id" />
+    <item name="title_logo" type="id" />
+    <item name="reels_tray_container" type="id" />
+    <item name="row_feed_profile_header" type="id" />
+    <item name="media_group" type="id" />
+    <item name="explore_action_bar" type="id" />
+    <item name="action_bar_title" type="id" />
+    <item name="bottom_sheet_container" type="id" />
+    <item name="search_edit_text" type="id" />
+    <item name="open_search" type="id" />
+    <item name="open_sheet" type="id" />
+    <item name="open_dialog" type="id" />
 </resources>

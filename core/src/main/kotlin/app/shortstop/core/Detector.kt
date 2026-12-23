@@ -21,7 +21,7 @@ interface ScreenNode {
     val children: Sequence<ScreenNode>
 }
 
-/** 초점이 있는 앱 창 하나. */
+/** 앱 창 하나. */
 interface Screen {
     val target: Target
     val bounds: Box
@@ -29,6 +29,9 @@ interface Screen {
     /** 패키지 이름을 뺀 view id로 찾는다. */
     fun find(id: String): List<ScreenNode>
 }
+
+/** 돌려보낼 때와 덮개의 `스토리 보기`에서 누르는 탭. */
+fun homeTabIn(screen: Screen): ScreenNode? = screen.tab(ruleFor(screen.target).homeTab)
 
 data class Sighting(val inShortTab: Boolean, val homeTab: ScreenNode?)
 
@@ -39,7 +42,7 @@ fun detect(screen: Screen): Sighting? {
         screen.find(id).any { it.isVisible && it.bounds.fills(screen.bounds) }
     }
     if (!inShortTab && !viewerOpen) return null
-    return Sighting(inShortTab, screen.tab(rule.homeTab))
+    return Sighting(inShortTab, homeTabIn(screen))
 }
 
 private fun Screen.tab(tab: Tab): ScreenNode? = when (tab) {

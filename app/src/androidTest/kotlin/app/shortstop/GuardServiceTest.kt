@@ -2,18 +2,21 @@ package app.shortstop
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import app.shortstop.core.Block
 import app.shortstop.core.Consent
 import app.shortstop.core.Target
 import app.shortstop.guard.GuardService
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -32,9 +35,11 @@ class GuardServiceTest {
         assumeTrue("fixture가 설치되어 있어야 한다", "fixture" in version)
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         store.setConsent(Consent.GIVEN)
-        Target.entries.forEach { store.switch(it, true) }
+        Block.entries.forEach { store.switch(it, it in Block.DEFAULT) }
         store.closeNow()
         servicesBefore = shell("settings get secure enabled_accessibility_services").trim()
+        // 이미 켜져 있으면 같은 값을 다시 써도 시스템이 연결하지 않는다.
+        shell("settings delete secure enabled_accessibility_services")
         shell("settings put secure enabled_accessibility_services app.shortstop/${GuardService::class.java.name}")
         waitUntil("서비스 연결", 15_000) { GuardService.isConnected.value }
     }
@@ -112,8 +117,8 @@ class GuardServiceTest {
     fun 동의_전과_꺼_둔_앱과_열린_동안에는_막지_않는다() {
         val quiet = listOf(
             { store.setConsent(Consent.UNANSWERED) },
-            { store.setConsent(Consent.GIVEN); store.switch(Target.INSTAGRAM, false) },
-            { store.switch(Target.INSTAGRAM, true); store.open(5) },
+            { store.setConsent(Consent.GIVEN); store.switch(Block.REELS, false) },
+            { store.switch(Block.REELS, true); store.open(5) },
         )
         quiet.forEach { prepare ->
             prepare()
@@ -182,7 +187,170 @@ class GuardServiceTest {
         waitUntil("대화") { isOn("open_dm_reel") }
     }
 
-    private fun curtain() = automation.windows.find { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+    private fun overlays() = automation.windows.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+
+    private fun curtain() = overlays().find { it.title?.toString() != appContext.getString(R.string.cover_window) }
+
+    /** 덮개의 자리. 없으면 null. */
+    private fun cover(): Rect? = overlays().find { it.title?.toString() == appContext.getString(R.string.cover_window) }?.let(::boundsOf)
+
+    private fun boundsOf(window: AccessibilityWindowInfo) = Rect().also(window::getBoundsInScreen)
+
+    private fun boundsOf(id: String): Rect? = find(id)?.let { node -> Rect().also(node::getBoundsInScreen) }
+
+    /** 앱이 열리는 동안에는 좌표가 밀려 있으므로 볼 때마다 새로 잰다. */
+    private fun waitForCover(top: () -> Int?) {
+        val fits = { cover()?.let { it.top == top() && it.bottom == boundsOf("tab_bar")?.top } == true }
+        if (!comesTrue(8_000, fits)) throw AssertionError("덮개 ${cover()}, 기대 ${top()}–${boundsOf("tab_bar")?.top}")
+    }
+
+    private val underSearch = { boundsOf("explore_action_bar")?.bottom }
+    private val underStories = { boundsOf("reels_tray_container")?.bottom }
+    private val wholeContent = { boundsOf("swipeable_tab_view_pager")?.top }
+
+    private fun waitForNoCover(what: String) = waitUntil("$what 덮개 없음") { cover() == null }
+
+    /** 잠깐 사라졌다가 다시 뜨지 않는지도 본다. */
+    private fun assertStaysUncovered(what: String) {
+        waitForNoCover(what)
+        repeat(15) {
+            assertNull(what, cover())
+            SystemClock.sleep(100)
+        }
+    }
+
+    @Test
+    fun 탐색은_썸네일만_덮고_검색과_다른_화면은_그대로_둔다() {
+        launch("--es start explore")
+        waitForCover(underSearch)
+        tap("open_search")
+        assertStaysUncovered("검색 입력")
+        shell("input keyevent KEYCODE_BACK")
+        if (find("search_edit_text") != null) shell("input keyevent KEYCODE_BACK")
+        waitForCover(underSearch)
+        listOf("profile_tab", "direct_tab", "feed_tab").forEach {
+            tap(it)
+            assertStaysUncovered(it)
+        }
+    }
+
+    @Test
+    fun 홈_피드는_스토리와_하단_메뉴_사이만_덮고_스토리와_메시지는_그대로_둔다() {
+        store.switch(Block.FEED, true)
+        listOf("", "--ez floating true").forEach { way ->
+            launch(way)
+            waitForCover(underStories)
+            tap("open_story")
+            assertStaysUncovered("스토리")
+            shell("input keyevent KEYCODE_BACK")
+            waitForCover(underStories)
+            tap("direct_tab")
+            assertStaysUncovered("메시지")
+        }
+    }
+
+    @Test
+    fun 시트와_다이얼로그를_가리지_않고_닫히면_다시_덮는다() {
+        store.switch(Block.FEED, true)
+        launch()
+        waitForCover(underStories)
+        tap("open_sheet")
+        assertStaysUncovered("시트")
+        find("bottom_sheet_container")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        waitUntil("덮개") { cover() != null }
+        tap("open_dialog")
+        assertStaysUncovered("다이얼로그")
+        shell("input keyevent KEYCODE_BACK")
+        waitUntil("덮개") { cover() != null }
+        shell("cmd statusbar expand-notifications")
+        assertStaysUncovered("알림창")
+        shell("cmd statusbar collapse")
+        waitUntil("덮개") { cover() != null }
+        shell("input keyevent KEYCODE_HOME")
+        assertStaysUncovered("홈 화면")
+    }
+
+    @Test
+    fun 스토리가_밀려_올라가면_다_덮고_버튼으로_돌아온다() {
+        store.switch(Block.FEED, false)
+        launch()
+        waitForNoCover("꺼짐")
+        store.switch(Block.FEED, true)
+        waitUntil("덮개") { cover() != null }
+        store.open(5)
+        waitForNoCover("열림")
+        scrollFeed()
+        store.closeNow()
+        waitForCover(wholeContent)
+        pressStories()
+        waitForCover(underStories)
+    }
+
+    @Test
+    fun 스토리로_돌아가지_못하면_덮개가_물러난다() {
+        store.switch(Block.FEED, true)
+        launch("--ez deafHome true")
+        waitUntil("덮개") { cover() != null }
+        store.open(5)
+        waitForNoCover("열림")
+        scrollFeed()
+        store.closeNow()
+        waitUntil("덮개") { cover() != null }
+        pressStories()
+        assertStaysUncovered("돌아가지 못함")
+        tap("search_tab")
+        waitUntil("탐색 덮개") { cover() != null }
+    }
+
+    @Test
+    fun 새_고지에_동의하지_않았거나_꺼_두면_덮지_않고_릴스만_꺼도_덮는다() {
+        store.setConsent(Consent.DECLINED)
+        launch("--es start explore")
+        assertStaysUncovered("거절")
+        store.setConsent(Consent.GIVEN)
+        waitUntil("덮개") { cover() != null }
+        store.switch(Block.REELS, false)
+        waitUntil("덮개") { cover() != null }
+        store.switch(Block.EXPLORE, false)
+        assertStaysUncovered("탐색 끔")
+    }
+
+    @Test
+    fun 화면이_꺼지면_걷고_켜지면_다시_덮는다() {
+        launch("--es start explore")
+        waitUntil("덮개") { cover() != null }
+        shell("input keyevent KEYCODE_SLEEP")
+        assertStaysUncovered("화면 꺼짐")
+        // 잠긴 동안 설정이 바뀌어도 띄우지 않는다.
+        store.switch(Block.FEED, true)
+        assertStaysUncovered("꺼진 채 설정 변경")
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        waitUntil("덮개") { cover() != null }
+    }
+
+    @Test
+    fun 릴스_막이_걷히면_홈_덮개가_먼저_와_있다() {
+        store.switch(Block.FEED, true)
+        launch()
+        waitUntil("덮개") { cover() != null }
+        tap("clips_tab")
+        waitUntil("막") { hasCurtain() }
+        waitUntil("막이 걷힘") { !hasCurtain() }
+        assertNotNull(cover())
+        assertTrue(isOn("open_story"))
+    }
+
+    private fun scrollFeed() {
+        repeat(3) { shell("input swipe 500 1500 500 500 150") }
+        waitUntil("스토리가 밀려 올라감") { find("reels_tray_container") == null }
+    }
+
+    private fun pressStories() {
+        val button = { overlays().firstNotNullOfOrNull { it.root?.findAccessibilityNodeInfosByText("스토리 보기")?.firstOrNull() } }
+        waitUntil("스토리 보기") { button() != null }
+        assertTrue(button()!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
 
     private fun hasCurtain() = curtain() != null
 

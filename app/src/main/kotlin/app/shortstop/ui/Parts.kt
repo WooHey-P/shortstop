@@ -157,7 +157,7 @@ fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalGround.cur
 
 /** 스위치도 선과 공이다. 켜면 공이 선 위에 멈추고, 끄면 벌어진 틈으로 빠진다. */
 @Composable
-fun StopSwitchRow(name: String, on: Boolean, onWord: Int, installed: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+fun StopSwitchRow(name: String, on: Boolean, onWord: Int, offWord: Int, installed: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
     val ground = LocalGround.current
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
@@ -167,7 +167,7 @@ fun StopSwitchRow(name: String, on: Boolean, onWord: Int, installed: Boolean, en
         when {
             !installed -> R.string.row_not_installed
             on -> onWord
-            else -> R.string.row_off
+            else -> offWord
         },
     )
     Row(

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.shortstop.BuildConfig
+import app.shortstop.ProbeEntry
 import app.shortstop.R
 
 @Composable
@@ -25,9 +26,11 @@ fun HelpScreen(advancedProtection: Boolean, onOpenAppInfo: () -> Unit, onOpenAcc
         LinkRow(stringResource(R.string.help_open_app_info), onOpenAppInfo)
         if (advancedProtection) Passage(R.string.help_protected_title, R.string.help_protected)
         Passage(R.string.help_missed_title, R.string.help_missed)
+        Passage(R.string.help_uncovered_title, R.string.help_uncovered)
         Passage(R.string.help_wrong_title, R.string.help_wrong)
         LinkRow(stringResource(R.string.open_accessibility), onOpenAccessibility)
         Passage(R.string.help_limits_title, R.string.help_limits)
+        Passage(R.string.help_cover_limits_title, R.string.help_cover_limits)
     }
 
 @Composable
@@ -39,6 +42,7 @@ fun AboutScreen(onReadDisclosure: () -> Unit, onOpenAccessibility: () -> Unit, o
         LinkRow(stringResource(R.string.about_contact), { onOpenPage(R.string.url_contact) }, stringResource(R.string.about_opens_browser))
         Passage(R.string.about_off_title, R.string.about_off)
         LinkRow(stringResource(R.string.open_accessibility), onOpenAccessibility)
+        ProbeEntry()
         Passage(R.string.about_license_title, R.string.about_license)
         License(R.string.about_license_display, R.raw.ofl_black_han_sans)
         License(R.string.about_license_body, R.raw.ofl_plex_kr)

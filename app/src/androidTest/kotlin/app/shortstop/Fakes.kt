@@ -14,6 +14,16 @@ fun emptyStore(): Store {
     return Store(appContext)
 }
 
+/** 0.1.1에서 두 앱 가운데 [targets]만 켜 둔 채 업데이트한 사람. */
+fun storeFrom011(targets: Set<Target>): Store {
+    appContext.getSharedPreferences("shortstop", Context.MODE_PRIVATE).edit(commit = true) {
+        clear()
+        putString("consent", "GIVEN")
+        putStringSet("switched_on", targets.map { it.name }.toSet())
+    }
+    return Store(appContext)
+}
+
 class FakeDevice(
     var targets: Set<Target> = Target.entries.toSet(),
     var enabled: Boolean = true,

@@ -3,8 +3,8 @@
     <string name="app_name">숏스톱</string>
     <string name="instagram">Instagram</string>
     <string name="youtube">YouTube</string>
-    <string name="service_summary">릴스와 쇼츠 화면만 막습니다</string>
-    <string name="service_description">Instagram과 YouTube 화면의 구조(부품 이름, 위치, 선택된 탭)를 읽어 릴스나 쇼츠 화면인지 알아보고, 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. 다른 앱은 이름만 확인합니다. 읽은 내용은 저장하지 않고 기기 밖으로 보내지 않습니다.</string>
+    <string name="service_summary">릴스와 쇼츠를 막고, 탐색과 홈 피드를 가립니다</string>
+    <string name="service_description">Instagram과 YouTube 화면의 구조(부품 이름, 위치, 선택된 탭)를 읽어 릴스나 쇼츠 화면인지 알아보고, 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. Instagram의 탐색이나 홈 피드면 게시물 자리에 덮개를 띄웁니다. 덮개가 알림창이나 키보드를 가리지 않도록 화면에 떠 있는 창의 종류와 위치를 확인합니다. 다른 앱은 이름만 확인합니다. 읽은 내용은 저장하지 않고 기기 밖으로 보내지 않습니다.</string>
 
     <!-- 막힌 순간 -->
     <string name="curtain_reels">릴스는\n여기까지</string>
@@ -14,20 +14,31 @@
     <string name="curtain_youtube_stays">YouTube는 그대로 쓸 수 있어요.</string>
     <string name="curtain_how_to_open">꼭 봐야 하면 숏스톱에서 열 수 있어요.</string>
 
+    <!-- 덮개 -->
+    <string name="cover_window">숏스톱이 가린 곳</string>
+    <string name="cover_explore">검색만 남겨 두었어요.</string>
+    <string name="cover_feed">스토리만 남겨 두었어요.</string>
+    <string name="cover_stories">스토리 보기</string>
+
     <!-- 소개 -->
-    <string name="intro_title">릴스와 쇼츠만\n멈춥니다</string>
-    <string name="intro_body">릴스나 쇼츠 화면에 들어가면 바로 앞 화면이나 홈으로 돌려보냅니다. 메시지, 피드, 일반 영상은 평소처럼 쓰세요.</string>
+    <string name="intro_title">끝없이 넘기는\n화면만 멈춥니다</string>
+    <string name="intro_body">릴스나 쇼츠에 들어가면 바로 앞 화면이나 홈으로 돌려보냅니다. Instagram 탐색의 추천 사진과 영상은 가립니다. 홈 피드도 원하면 가릴 수 있어요. 메시지, 스토리, 검색, 일반 영상은 평소처럼 쓰세요.</string>
     <string name="intro_next">어떻게 막는지 보기</string>
 
     <!-- 고지 -->
     <string name="disclosure_title">접근성 서비스로\n화면 구조를 읽습니다</string>
     <string name="disclosure_lead">숏스톱은 Android 접근성 서비스로 Instagram과 YouTube 화면의 구조를 읽습니다. 화면을 이루는 부품의 이름과 위치, 지금 선택된 탭입니다. 두 앱을 쓰는 동안에는 숏스톱을 열지 않아도 읽습니다.</string>
     <string name="disclosure_why_title">읽어서 하는 일</string>
-    <string name="disclosure_why">릴스나 쇼츠 화면인지 알아봅니다. 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다.</string>
+    <string name="disclosure_why">릴스나 쇼츠 화면인지 알아봅니다. 맞으면 대신 뒤로 가거나 홈 탭을 누릅니다. Instagram의 탐색이나 홈 피드인지도 알아봅니다. 가리기를 켰으면 게시물 자리에 덮개를 띄웁니다. 덮개의 ‘스토리 보기’를 누르면 홈 탭을 대신 누릅니다.</string>
+    <string name="disclosure_windows_title">떠 있는 창의 위치도 봅니다</string>
+    <string name="disclosure_windows">덮개가 알림창, 키보드, 다른 앱을 가리지 않게 하려고, 탐색이나 홈 피드를 가리는 동안 화면에 떠 있는 창의 종류와 위치를 확인합니다. 창 안의 내용은 읽지 않습니다.</string>
     <string name="disclosure_not_title">하지 않는 일</string>
-    <string name="disclosure_not">메시지, 댓글, 계정, 영상 내용을 쓰거나 저장하지 않습니다. 다른 앱은 지금 앞에 있는지 이름만 확인하고 화면은 읽지 않습니다. 이 앱에는 인터넷 권한이 없어 밖으로 보낼 수 없습니다.</string>
+    <string name="disclosure_not">메시지, 댓글, 계정, 사진과 영상 내용을 쓰거나 저장하지 않습니다. 다른 앱은 지금 화면에 있는지 이름만 확인하고 내용은 읽지 않습니다. 이 앱에는 인터넷 권한이 없어 밖으로 보낼 수 없습니다.</string>
     <string name="disclosure_keep_title">기기에 남는 것</string>
     <string name="disclosure_keep">읽은 구조는 바로 버립니다. 설정, 오늘 연 횟수, 마지막으로 막은 시각과 앱만 이 기기에 남습니다.</string>
+    <string name="disclosure_agree_title">동의하면</string>
+    <string name="disclosure_agree_explore">탐색 가리기가 켜집니다. 홈 피드는 따로 켤 수 있습니다. 동의하지 않아도 릴스와 쇼츠는 지금처럼 막습니다.</string>
+    <string name="disclosure_agree_nothing">탐색과 홈 피드 가리기를 켤 수 있습니다. 동의하지 않아도 지금 쓰는 설정은 그대로입니다.</string>
     <string name="disclosure_agree">동의하고 계속</string>
     <string name="disclosure_decline">동의하지 않기</string>
     <string name="disclosure_turn_off">접근성 권한 끄러 가기</string>
@@ -45,14 +56,17 @@
     <string name="home_state_no_apps">막을 앱이\n없어요</string>
     <string name="home_detail_no_apps">Instagram이나 YouTube를 설치하면 여기에서 막을 수 있습니다.</string>
     <string name="home_state_nothing_on">지금은\n막지 않아요</string>
-    <string name="home_detail_nothing_on">아래에서 막을 앱을 켜세요.</string>
+    <string name="home_detail_nothing_on">아래에서 막을 것을 켜세요.</string>
     <string name="home_state_open">뒤에 다시 막아요</string>
     <string name="open_spoken">%1$d분 %2$d초 뒤에 다시 막아요</string>
     <string name="home_detail_open">보던 중이어도 시간이 되면 막습니다.</string>
     <string name="home_state_guarding_both">릴스와 쇼츠를\n막고 있어요</string>
     <string name="home_state_guarding_reels">릴스를\n막고 있어요</string>
     <string name="home_state_guarding_shorts">쇼츠를\n막고 있어요</string>
-    <string name="home_detail_guarding">메시지, 피드, 일반 영상은 그대로입니다.</string>
+    <string name="home_state_covering_both">탐색과 홈을\n가리고 있어요</string>
+    <string name="home_state_covering_explore">탐색을\n가리고 있어요</string>
+    <string name="home_state_covering_feed">홈 피드를\n가리고 있어요</string>
+    <string name="home_detail_guarding">메시지, 스토리, 일반 영상은 그대로입니다.</string>
 
     <!-- 홈: 행동 -->
     <string name="home_read_again">고지 다시 읽기</string>
@@ -64,12 +78,21 @@
     <string name="home_ask_open_note">%1$d초 기다린 뒤에 열 수 있어요</string>
     <string name="home_help">막히지 않거나 잘못 막힐 때</string>
     <string name="home_about">앱 정보</string>
+    <string name="offer_title">이제 탐색과 홈 피드도 가릴 수 있어요</string>
+    <string name="offer_explore_turns_on">고지를 읽고 동의하면 탐색이 가려집니다</string>
+    <string name="offer_nothing_turns_on">고지를 읽고 동의하면 아래에서 켤 수 있습니다</string>
     <string name="row_reels">Instagram 릴스</string>
+    <string name="row_explore">Instagram 탐색</string>
+    <string name="row_feed">Instagram 홈 피드</string>
     <string name="row_shorts">YouTube 쇼츠</string>
     <string name="row_on">막음</string>
     <string name="row_after_open">시간이 되면 막음</string>
     <string name="row_will_guard">켜지면 막음</string>
     <string name="row_off">막지 않음</string>
+    <string name="row_cover_on">가림</string>
+    <string name="row_cover_after_open">시간이 되면 가림</string>
+    <string name="row_cover_will_guard">켜지면 가림</string>
+    <string name="row_cover_off">가리지 않음</string>
     <string name="row_not_installed">설치되어 있지 않음</string>
     <string name="last_returned">마지막으로 막은 때: %1$s, %2$s</string>
     <string name="last_failed">%1$s에 %2$s에서 알아봤지만 돌려보내지 못했어요. 앱이 업데이트되어 구조가 바뀌었을 수 있습니다.</string>
@@ -77,6 +100,8 @@
     <!-- 기다림 -->
     <string name="wait_open_title">얼마나\n열까요?</string>
     <string name="wait_off_reels_title">릴스 막기를\n끌까요?</string>
+    <string name="wait_off_explore_title">탐색 가리기를\n끌까요?</string>
+    <string name="wait_off_feed_title">홈 피드 가리기를\n끌까요?</string>
     <string name="wait_off_shorts_title">쇼츠 막기를\n끌까요?</string>
     <string name="wait_why">열거나 끄려면 기다려야 합니다. 하루 동안 할 때마다 %1$d초씩 길어지고 %2$d초를 넘지 않습니다.</string>
     <string name="wait_minutes">%1$d분</string>
@@ -87,11 +112,13 @@
     <string name="wait_interrupted_title">화면을 떠나서\n멈췄어요</string>
     <string name="wait_interrupted">아직 필요하면 처음부터 다시 기다려 주세요.</string>
     <string name="wait_ready_open">이제\n열 수 있어요</string>
-    <string name="wait_ready_open_detail">%1$d분 동안 릴스와 쇼츠가 모두 열립니다.</string>
+    <string name="wait_ready_open_detail">%1$d분 동안 막거나 가린 것이 모두 열립니다.</string>
     <string name="wait_ready_off">이제\n끌 수 있어요</string>
-    <string name="wait_ready_off_detail">다시 켤 때까지 막지 않습니다.</string>
+    <string name="wait_ready_off_detail">다시 켤 때까지 꺼져 있습니다.</string>
     <string name="wait_open">%1$d분 열기</string>
     <string name="wait_off_reels">릴스 막기 끄기</string>
+    <string name="wait_off_explore">탐색 가리기 끄기</string>
+    <string name="wait_off_feed">홈 피드 가리기 끄기</string>
     <string name="wait_off_shorts">쇼츠 막기 끄기</string>
     <string name="wait_quit">그만두기</string>
 
@@ -104,11 +131,15 @@
     <string name="help_protected">Android 17부터 이 모드는 화면 읽기 도구가 아닌 앱의 접근성 권한을 막을 수 있습니다. 그런 경우 숏스톱은 이 기기에서 작동하지 않습니다. 보호 모드를 끄면 기기 보안이 약해지니 숏스톱 때문에 끄는 것은 권하지 않습니다.</string>
     <string name="help_missed_title">릴스나 쇼츠가 막히지 않아요</string>
     <string name="help_missed">먼저 홈에서 그 앱의 막기가 켜져 있는지, 잠깐 열어 둔 동안은 아닌지 보세요. 둘 다 아니면 접근성 설정에서 숏스톱을 껐다가 다시 켜 보세요. 그래도 막히지 않으면 Instagram이나 YouTube가 업데이트되어 화면 구조가 바뀌었을 수 있습니다. 그때는 숏스톱도 새 버전이 필요합니다.</string>
-    <string name="help_wrong_title">다른 화면까지 막혀요</string>
+    <string name="help_uncovered_title">탐색이나 홈 피드가 가려지지 않아요</string>
+    <string name="help_uncovered">홈에서 그 가리기가 켜져 있는지 보세요. 숏스톱은 확실히 알아본 화면만 가립니다. Instagram이 업데이트되었거나 화면을 확대하고 있으면 가리지 못할 수 있습니다.</string>
+    <string name="help_wrong_title">다른 화면까지 막히거나 가려져요</string>
     <string name="help_wrong">접근성 설정에서 숏스톱을 끄면 기다리지 않고 바로 멈춥니다.</string>
     <string name="open_accessibility">접근성 설정 열기</string>
     <string name="help_limits_title">알아 둘 한계</string>
-    <string name="help_limits">브라우저에서 여는 릴스와 쇼츠, Instagram Lite, 피드 안에서 바로 재생되는 짧은 영상은 막지 않습니다. 친구가 메시지로 보낸 릴스는 막습니다. 넘기면 다음 릴스가 이어지기 때문입니다. 잠깐 열어 둔 시간이 끝날 때 쇼츠 탭 안에서 채널을 보고 있었다면 YouTube 홈으로 돌아갑니다.</string>
+    <string name="help_limits">브라우저에서 여는 릴스와 쇼츠, Instagram Lite, 피드 안에서 바로 재생되는 짧은 영상은 막지 않습니다. 홈 피드 가리기를 켜면 피드의 영상도 가려집니다. 친구가 메시지로 보낸 릴스는 막습니다. 넘기면 다음 릴스가 이어지기 때문입니다. 잠깐 열어 둔 시간이 끝날 때 쇼츠 탭 안에서 채널을 보고 있었다면 YouTube 홈으로 돌아갑니다.</string>
+    <string name="help_cover_limits_title">가리기의 한계</string>
+    <string name="help_cover_limits">덮개는 화면만 가립니다. 가려진 영상이 뒤에서 재생될 수 있고, Instagram에서 소리를 켜 두었다면 들릴 수 있습니다. 그럴 때는 Instagram에서 음소거하세요. TalkBack은 가려진 게시물을 읽을 수 있습니다. 화면을 옮길 때 게시물이 잠깐 보일 수 있고, 떠 있는 하단 메뉴의 둘레로 조금 비칠 수 있습니다. 팔로잉과 즐겨찾기 피드, 해시태그, 검색 결과, 게시물 하나를 연 화면은 가리지 않습니다.</string>
 
     <!-- 앱 정보 -->
     <string name="about_title">앱 정보</string>

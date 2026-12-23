@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,11 +16,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
+import app.shortstop.core.Block
 import app.shortstop.core.Consent
 import app.shortstop.core.Target
 import app.shortstop.data.Store
 import app.shortstop.ui.App
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +38,13 @@ class EntryTableTest {
 
     private fun open(device: FakeDevice = FakeDevice(), prepare: Store.() -> Unit = { setConsent(Consent.GIVEN) }): FakeDevice {
         store = emptyStore().apply(prepare)
+        model = AppModel(store, device)
+        rule.setContent { App(model) }
+        return device
+    }
+
+    private fun openUpdated(targets: Set<Target> = Target.entries.toSet(), device: FakeDevice = FakeDevice()): FakeDevice {
+        store = storeFrom011(targets)
         model = AppModel(store, device)
         rule.setContent { App(model) }
         return device
@@ -62,7 +72,7 @@ class EntryTableTest {
         button("어떻게 막는지 보기").performClick()
         sees("동의하고 계속")
         Espresso.pressBack()
-        sees("릴스와 쇼츠만\n멈춥니다")
+        sees("끝없이 넘기는\n화면만 멈춥니다")
         assertEquals(Consent.UNANSWERED, store.saved.value.consent)
         button("어떻게 막는지 보기").performClick()
         button("동의하고 계속").performClick()
@@ -136,7 +146,7 @@ class EntryTableTest {
     fun S7_모두_꺼도_스위치로_바로_다시_켠다() {
         open {
             setConsent(Consent.GIVEN)
-            Target.entries.forEach { switch(it, false) }
+            Block.entries.forEach { switch(it, false) }
         }
         sees("지금은\n막지 않아요")
         missing("잠깐 열기")
@@ -193,7 +203,7 @@ class EntryTableTest {
         val device = open()
         switch("YouTube 쇼츠").performClick()
         sees("쇼츠 막기를\n끌까요?")
-        assertTrue(Target.YOUTUBE in store.saved.value.switchedOn)
+        assertTrue(Block.SHORTS in store.saved.value.switchedOn)
         finishWait(device, 20)
         button("쇼츠 막기 끄기").performClick()
         sees("릴스를\n막고 있어요")
@@ -220,8 +230,128 @@ class EntryTableTest {
         device.targets = setOf(Target.INSTAGRAM)
         button("쇼츠 막기 끄기").performClick()
         sees("릴스를\n막고 있어요")
-        assertTrue(Target.YOUTUBE in store.saved.value.switchedOn)
+        assertTrue(Block.SHORTS in store.saved.value.switchedOn)
         assertEquals(20, store.waitSeconds())
+    }
+
+    @Test
+    fun 가리기도_상태마다_켜고_끄는_길이_있다() {
+        val device = open(FakeDevice(enabled = false))
+        // S4: 막고 있지 않으므로 바로 바뀐다.
+        switch("Instagram 탐색").assertIsOn()
+        switch("Instagram 홈 피드").assertIsOff()
+        switch("Instagram 홈 피드").performClick()
+        switch("Instagram 홈 피드").assertIsOn()
+        rule.onNode(hasText("Instagram 탐색") and hasStateDescription("켜지면 가림")).assertExists()
+        switch("Instagram 탐색").performClick()
+        switch("Instagram 탐색").assertIsOff()
+        // S9: 켜는 것은 바로, 끄는 것은 기다린 뒤.
+        device.enabled = true
+        refresh()
+        switch("Instagram 탐색").performClick()
+        switch("Instagram 탐색").assertIsOn()
+        rule.onNode(hasText("Instagram 탐색") and hasStateDescription("가림")).assertExists()
+        listOf("탐색" to Block.EXPLORE, "홈 피드" to Block.FEED).forEachIndexed { done, (name, block) ->
+            switch("Instagram $name").performClick()
+            sees("$name 가리기를\n끌까요?")
+            assertTrue(block in store.saved.value.switchedOn)
+            finishWait(device, 20 * (done + 1))
+            button("$name 가리기 끄기").performClick()
+            assertFalse(block in store.saved.value.switchedOn)
+        }
+        // S8: 열어 둔 동안에도 끄려면 기다린다.
+        switch("Instagram 홈 피드").performClick()
+        store.open(5)
+        refresh()
+        rule.onNode(hasText("Instagram 홈 피드") and hasStateDescription("시간이 되면 가림")).assertExists()
+        switch("Instagram 탐색").performClick()
+        switch("Instagram 탐색").assertIsOn()
+        switch("Instagram 홈 피드").performClick()
+        sees("홈 피드 가리기를\n끌까요?")
+        // S6: 설치되어 있지 않으면 잠긴다.
+        button("그만두기").performClick()
+        device.targets = setOf(Target.YOUTUBE)
+        refresh()
+        switch("Instagram 탐색").assertIsNotEnabled()
+        switch("Instagram 홈 피드").assertIsNotEnabled()
+    }
+
+    @Test
+    fun S7_가리기만_켜도_막는_중이고_남은_해제는_이어진다() {
+        open {
+            setConsent(Consent.GIVEN)
+            Block.entries.forEach { switch(it, false) }
+        }
+        switch("Instagram 홈 피드").performClick()
+        sees("홈 피드를\n가리고 있어요")
+        switch("Instagram 탐색").performClick()
+        sees("탐색과 홈을\n가리고 있어요")
+        store.switch(Block.FEED, false)
+        refresh()
+        sees("탐색을\n가리고 있어요")
+        store.open(5)
+        store.switch(Block.EXPLORE, false)
+        refresh()
+        sees("지금은\n막지 않아요")
+        switch("Instagram 탐색").performClick()
+        button("지금 다시 막기").assertIsEnabled()
+    }
+
+    @Test
+    fun U_업데이트한_사람은_알림_줄에서_고지를_읽고_동의하면_탐색이_켜진다() {
+        openUpdated()
+        sees("릴스와 쇼츠를\n막고 있어요")
+        switch("Instagram 탐색").assertIsOff()
+        button("이제 탐색과 홈 피드도 가릴 수 있어요").performClick()
+        rule.onNodeWithText("탐색 가리기가 켜집니다", substring = true).assertExists()
+        button("동의하고 계속").performClick()
+        switch("Instagram 탐색").assertIsOn()
+        switch("Instagram 홈 피드").assertIsOff()
+        missing("이제 탐색과 홈 피드도 가릴 수 있어요")
+    }
+
+    @Test
+    fun U_고지를_거절하거나_뒤로_가도_지금_막는_것은_그대로다() {
+        openUpdated()
+        listOf<() -> Unit>({ button("동의하지 않기").performClick() }, { Espresso.pressBack() }).forEach { leave ->
+            switch("Instagram 홈 피드").performClick()
+            leave()
+            sees("릴스와 쇼츠를\n막고 있어요")
+            assertEquals(Consent.GIVEN, store.saved.value.consent)
+            assertFalse(store.saved.value.coversAgreed)
+            assertFalse(Block.FEED in store.saved.value.switchedOn)
+        }
+        // 뒤로 간 뒤 앱 정보에서 동의해도 아까 누른 스위치가 되살아나지 않는다.
+        button("앱 정보").performClick()
+        button("접근성 고지 읽기").performClick()
+        button("동의하고 계속").performClick()
+        switch("Instagram 홈 피드").assertIsOff()
+    }
+
+    @Test
+    fun U_스위치를_누르면_고지로_가고_동의하면_그것이_켜진다() {
+        openUpdated()
+        switch("Instagram 홈 피드").performClick()
+        button("동의하고 계속").performClick()
+        switch("Instagram 홈 피드").assertIsOn()
+        switch("Instagram 탐색").assertIsOn()
+    }
+
+    @Test
+    fun U_Instagram을_꺼_두었던_사람에게는_아무것도_켜지지_않는다() {
+        openUpdated(setOf(Target.YOUTUBE))
+        button("이제 탐색과 홈 피드도 가릴 수 있어요").performClick()
+        rule.onNodeWithText("탐색 가리기가 켜집니다", substring = true).assertDoesNotExist()
+        button("동의하고 계속").performClick()
+        sees("쇼츠를\n막고 있어요")
+        switch("Instagram 탐색").assertIsOff()
+    }
+
+    @Test
+    fun U_Instagram이_없으면_알리지_않는다() {
+        openUpdated(device = FakeDevice(targets = setOf(Target.YOUTUBE)))
+        missing("이제 탐색과 홈 피드도 가릴 수 있어요")
+        switch("Instagram 탐색").assertIsNotEnabled()
     }
 
     @Test

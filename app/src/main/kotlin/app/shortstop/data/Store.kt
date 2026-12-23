@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.edit
+import app.shortstop.core.Block
 import app.shortstop.core.Consent
 import app.shortstop.core.Pause
 import app.shortstop.core.ReleaseLog
@@ -16,11 +17,23 @@ data class LastBlock(val target: Target, val atMillis: Long, val returned: Boole
 
 data class Saved(
     val consent: Consent,
-    val switchedOn: Set<Target>,
+    /** 동의한 고지의 판. 1은 릴스와 쇼츠만 말한다. */
+    val agreedDisclosure: Int,
+    val switchedOn: Set<Block>,
     val pause: Pause?,
     val releases: ReleaseLog,
     val last: LastBlock?,
-)
+) {
+    val coversAgreed get() = consent == Consent.GIVEN && agreedDisclosure >= COVER_DISCLOSURE
+
+    /** 켜 둔 것 가운데 동의까지 받아 실제로 작동하는 것. */
+    val working get() = if (coversAgreed) switchedOn else switchedOn.filterNot { it.isCover }.toSet()
+
+    companion object {
+        /** 탐색과 홈 피드를 가린다고 처음 알린 고지. */
+        const val COVER_DISCLOSURE = 2
+    }
+}
 
 /** 기기 안에만 남는 값 전부. 화면과 서비스가 같은 프로세스에서 함께 쓴다. */
 class Store(private val context: Context) {
@@ -36,14 +49,16 @@ class Store(private val context: Context) {
 
     fun waitSeconds(): Int = state.value.releases.waitSeconds(today)
 
-    fun setConsent(consent: Consent) = write(state.value.copy(consent = consent))
-
-    fun switch(target: Target, on: Boolean) = with(state.value) {
-        write(copy(switchedOn = if (on) switchedOn + target else switchedOn - target))
+    fun setConsent(consent: Consent) = with(state.value) {
+        write(copy(consent = consent, agreedDisclosure = if (consent == Consent.GIVEN) Saved.COVER_DISCLOSURE else 0))
     }
 
-    fun switchOffAfterWait(target: Target) = with(state.value) {
-        write(copy(switchedOn = switchedOn - target, releases = releases.plusOne(today)))
+    fun switch(block: Block, on: Boolean) = with(state.value) {
+        write(copy(switchedOn = if (on) switchedOn + block else switchedOn - block))
+    }
+
+    fun switchOffAfterWait(block: Block) = with(state.value) {
+        write(copy(switchedOn = switchedOn - block, releases = releases.plusOne(today)))
     }
 
     fun open(minutes: Int) = with(state.value) {
@@ -59,7 +74,8 @@ class Store(private val context: Context) {
     private fun write(next: Saved) {
         prefs.edit {
             putString(CONSENT, next.consent.name)
-            putStringSet(SWITCHED_ON, next.switchedOn.map { it.name }.toSet())
+            putInt(AGREED_DISCLOSURE, next.agreedDisclosure)
+            putStringSet(BLOCKS, next.switchedOn.map { it.name }.toSet())
             putLong(PAUSE_ENDS, next.pause?.endsAtElapsed ?: 0)
             putInt(PAUSE_BOOT, next.pause?.bootCount ?: 0)
             putLong(RELEASE_DAY, next.releases.day)
@@ -73,18 +89,27 @@ class Store(private val context: Context) {
 
     private fun read() = Saved(
         consent = Consent.entries.find { it.name == prefs.getString(CONSENT, null) } ?: Consent.UNANSWERED,
-        switchedOn = prefs.getStringSet(SWITCHED_ON, null)
-            ?.mapNotNull { name -> Target.entries.find { it.name == name } }?.toSet()
-            ?: Target.entries.toSet(),
+        agreedDisclosure = prefs.getInt(AGREED_DISCLOSURE, if (prefs.getString(CONSENT, null) == Consent.GIVEN.name) 1 else 0),
+        switchedOn = readBlocks(),
         pause = prefs.getLong(PAUSE_ENDS, 0).takeIf { it > 0 }?.let { Pause(it, prefs.getInt(PAUSE_BOOT, 0)) },
         releases = ReleaseLog(prefs.getLong(RELEASE_DAY, 0), prefs.getInt(RELEASE_COUNT, 0)),
         last = Target.entries.find { it.name == prefs.getString(LAST_TARGET, null) }
             ?.let { LastBlock(it, prefs.getLong(LAST_AT, 0), prefs.getBoolean(LAST_RETURNED, true)) },
     )
 
+    private fun readBlocks(): Set<Block> {
+        val saved = prefs.getStringSet(BLOCKS, null)
+        if (saved != null) return Block.entries.filter { it.name in saved }.toSet()
+        // 0.1.x는 앱 단위로 저장했다. Instagram을 꺼 둔 사람에게는 새 기능도 켜지 않는다.
+        val targets = prefs.getStringSet(SWITCHED_ON_BEFORE_0_2, null) ?: return Block.DEFAULT
+        return Block.DEFAULT.filter { it.target.name in targets }.toSet()
+    }
+
     private companion object {
         const val CONSENT = "consent"
-        const val SWITCHED_ON = "switched_on"
+        const val AGREED_DISCLOSURE = "agreed_disclosure"
+        const val BLOCKS = "blocks"
+        const val SWITCHED_ON_BEFORE_0_2 = "switched_on"
         const val PAUSE_ENDS = "pause_ends_elapsed"
         const val PAUSE_BOOT = "pause_boot_count"
         const val RELEASE_DAY = "release_day"
