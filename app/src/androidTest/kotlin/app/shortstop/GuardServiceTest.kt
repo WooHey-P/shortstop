@@ -43,12 +43,13 @@ class GuardServiceTest {
     fun tearDown() {
         // 건너뛴 테스트에도 불린다. 바꾼 것이 없으면 아무것도 건드리지 않는다.
         val servicesBefore = servicesBefore ?: return
-        shell("am force-stop $INSTAGRAM")
         if (servicesBefore == "null" || servicesBefore.isEmpty()) {
             shell("settings delete secure enabled_accessibility_services")
         } else {
             shell("settings put secure enabled_accessibility_services $servicesBefore")
         }
+        waitUntil("서비스 끊김") { !GuardService.isConnected.value }
+        shell("am force-stop $INSTAGRAM")
     }
 
     @Test
@@ -61,7 +62,8 @@ class GuardServiceTest {
 
     @Test
     fun 릴스가_첫_화면이어도_앱을_닫지_않는다() {
-        listOf(0, 0, 400, 1_000).forEach { blankMs ->
+        listOf(0, 0, 0, 0, 0, 400, 1_000).forEach { blankMs ->
+            leave()
             shell("am force-stop $INSTAGRAM")
             launch("--es start clips --ez hideSelected true --ei blankMs $blankMs")
             waitUntil("피드") { isOn("open_feed_reel") }
@@ -73,8 +75,7 @@ class GuardServiceTest {
     @Test
     fun 쓰던_앱에_릴스로_다시_들어와도_앱을_닫지_않는다() {
         launch()
-        shell("input keyevent KEYCODE_HOME")
-        waitUntil("홈 화면") { find("swipeable_tab_view_pager") == null }
+        leave()
         launch("--es start clips --ez hideSelected true")
         waitUntil("피드") { isOn("open_feed_reel") }
         SystemClock.sleep(SETTLED)
@@ -99,11 +100,13 @@ class GuardServiceTest {
     fun 스토리와_대화는_그대로_둔다() {
         launch()
         tap("open_story")
+        waitUntil("스토리") { find("reel_viewer_root") != null }
         SystemClock.sleep(SETTLED)
         assertNotNull(find("reel_viewer_root"))
         launch()
         tap("direct_tab")
         tap("open_thread")
+        waitUntil("대화") { find("open_dm_reel") != null }
         SystemClock.sleep(SETTLED)
         assertNotNull(find("open_dm_reel"))
     }
@@ -145,13 +148,10 @@ class GuardServiceTest {
         val ways = listOf("", "--ez modal true", "--ei slideMs 500", "--ez modal true --ei slideMs 500", "--ei loadMs 2000", "--ez modal true --ei loadMs 2000", "--ei blinkMs 300")
         val waits = ways.associateWith { way -> List(3) { curtainDelay(way) } }
         Log.i("Shortstop", "막이 내려오기까지 $waits")
-        assertTrue("막지 못했다 $waits", waits.values.flatten().max() < NEVER)
-        // 이 테스트와 서비스가 같은 창을 동시에 읽으면 시스템이 드물게 5초를 기다린다. 실제 터치만으로는 나오지 않아 길마다 한 번은 봐준다.
-        assertTrue("$waits", waits.values.all { it.sorted().dropLast(1).last() < 1_200 })
+        assertTrue("$waits", waits.values.flatten().max() < 1_200)
     }
 
     private fun curtainDelay(way: String): Long {
-        shell("am force-stop $INSTAGRAM")
         launch(way)
         tap("direct_tab")
         tap("open_thread")
@@ -171,8 +171,8 @@ class GuardServiceTest {
         launch()
         tap("direct_tab")
         tap("open_thread")
-        // 읽기가 멈추면 막이 그려지기 전에 끝난다. 그때는 다시 연다.
-        assertTrue("막", (1..3).any { tap("open_dm_reel"); comesTrue(3_000) { hasCurtain() } })
+        tap("open_dm_reel")
+        waitUntil("막") { hasCurtain() }
         waitUntil("막을 누름", 250) { curtain()?.root?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true }
         waitUntil("막이 걷힘", 800) { !hasCurtain() }
         repeat(12) {
@@ -230,6 +230,16 @@ class GuardServiceTest {
         SystemClock.sleep(300)
     }
 
+    /**
+     * 홈 화면으로 나가 서비스가 흉내 앱을 더 읽지 않을 때까지 기다린다. 읽히는 중인 앱을 종료하면 시스템이 답을 5초
+     * 기다리고, 0.1초 안에 되돌아오면 앱이 초점을 잃은 줄도 모른다. 둘 다 사람이 쓸 때는 없는 일이다.
+     */
+    private fun leave() {
+        shell("input keyevent KEYCODE_HOME")
+        waitUntil("홈 화면") { find("swipeable_tab_view_pager") == null }
+        SystemClock.sleep(SETTLED)
+    }
+
     private fun isOnReels() = find("open_feed_reel") == null && find("clips_video_container") != null
 
     /** 그 버튼이 있고, 막이 걷힌 뒤에도 남아 있는가. */
@@ -244,8 +254,7 @@ class GuardServiceTest {
         SystemClock.sleep(200)
     }
 
-    /** 테스트와 서비스가 같은 창을 동시에 읽으면 시스템이 드물게 5초를 기다리므로 그보다 길게 잡는다. */
-    private fun waitUntil(what: String, timeout: Long = 12_000, condition: () -> Boolean) {
+    private fun waitUntil(what: String, timeout: Long = 5_000, condition: () -> Boolean) {
         if (!comesTrue(timeout, condition)) throw AssertionError("시간 안에 오지 않았다: $what")
     }
 
@@ -264,6 +273,6 @@ class GuardServiceTest {
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
         const val SETTLED = 1_200L
-        const val NEVER = 7_000L
+        const val NEVER = 4_000L
     }
 }
