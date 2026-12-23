@@ -11,7 +11,7 @@ class Coverer {
     /** 스토리 줄의 id가 이 기기에서 통하는가. 통하는데 안 보이면 밀려 올라간 것이다. */
     private var knowsStories = false
 
-    /** `스토리 보기`를 누른 때. 스토리가 나오거나 홈을 떠나면 null이 된다. */
+    /** `스토리 보기`를 누른 때. 스토리가 나오거나 홈을 확실히 떠나면 null이 된다. */
     private var askedStoriesAt: Long? = null
 
     fun onStoriesAsked(now: Long) {
@@ -21,11 +21,16 @@ class Coverer {
     fun plan(now: Long, screen: Screen, blocks: Set<Block>): CoverPlan? {
         val found = find(screen, blocks)
         val asked = askedStoriesAt
-        if (found == null || !found.storiesAreAway) askedStoriesAt = null
+        // 못 알아본 것은 떠난 증거가 아니다. 스크롤하는 동안 잠깐씩 알아보지 못한다.
+        if (asked != null && (found?.storiesAreAway == false || isElsewhere(screen))) askedStoriesAt = null
         // 돌아갈 길이 듣지 않으면 게시물보다 스토리가 먼저다.
         if (found?.storiesAreAway == true && asked != null && now - asked >= STORIES_WAIT_MS) return null
         return found?.plan
     }
+
+    private fun isElsewhere(screen: Screen) = screen.first(CoverIds.EXPLORE_BAR) != null ||
+        screen.first(CoverIds.FEED_TAB)?.isTabSelected == false ||
+        CoverIds.NOT_HERE.any { screen.first(it) != null }
 
     private class Found(val plan: CoverPlan, val storiesAreAway: Boolean)
 

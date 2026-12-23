@@ -14,6 +14,8 @@ Instagram **릴스**와 YouTube **쇼츠**를 막고 Instagram **탐색**의 추
 <img src="docs/screenshots/07-curtain.png" width="200" alt="막힌 순간: 릴스는 여기까지">
 <img src="docs/screenshots/05-waiting.png" width="200" alt="기다리는 중: 남은 15초, 조금씩 벌어지는 선">
 <img src="docs/screenshots/06-open.png" width="200" alt="열림: 흙색 바탕, 4분 59초 뒤에 다시 막음">
+<img src="docs/screenshots/09-explore.png" width="200" alt="흉내 앱의 탐색: 검색창과 하단 메뉴 사이가 가려짐">
+<img src="docs/screenshots/10-feed.png" width="200" alt="흉내 앱의 홈: 스토리 줄과 하단 메뉴 사이가 가려짐">
 </p>
 
 ## 빌드

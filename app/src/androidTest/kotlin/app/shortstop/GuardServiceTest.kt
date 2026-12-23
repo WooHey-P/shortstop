@@ -15,6 +15,7 @@ import app.shortstop.core.Target
 import app.shortstop.guard.GuardService
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -247,6 +248,35 @@ class GuardServiceTest {
             tap("direct_tab")
             assertStaysUncovered("메시지")
         }
+    }
+
+    /** 접근성 행동이 아니라 화면 좌표를 만진다. 덮개가 터치를 정말 받는지는 이렇게만 알 수 있다. */
+    @Test
+    fun 덮개를_손으로_밀거나_눌러도_게시물이_움직이거나_열리지_않는다() {
+        store.switch(Block.FEED, true)
+        launch()
+        waitForCover(underStories)
+        val before = boundsOf("reels_tray_container")
+        shell("input swipe 500 1800 500 800 200")
+        shell("input tap 500 ${boundsOf("open_feed_reel")!!.centerY()}")
+        SystemClock.sleep(SETTLED)
+        assertEquals(before, boundsOf("reels_tray_container"))
+        assertFalse(isOnReels())
+        // 스토리 줄에서 세로로 밀면 피드가 뒤에서 움직인다. 그래도 게시물은 가려져 있고 버튼으로 돌아온다.
+        repeat(3) { shell("input swipe 900 ${before!!.centerY()} 900 200 300") }
+        if (comesTrue(2_000) { boundsOf("reels_tray_container") != before }) {
+            waitUntil("덮개") { cover()?.let { it.top <= (boundsOf("reels_tray_container") ?: it).bottom } == true }
+            pressStories()
+            waitForCover(underStories)
+        }
+        shell("am force-stop $INSTAGRAM")
+        launch("--es start explore")
+        waitForCover(underSearch)
+        shell("input tap 500 1500")
+        SystemClock.sleep(SETTLED)
+        assertNotNull(find("explore_action_bar"))
+        shell("input tap ${boundsOf("open_search")!!.centerX()} ${boundsOf("open_search")!!.centerY()}")
+        assertStaysUncovered("검색 입력")
     }
 
     @Test

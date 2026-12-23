@@ -63,6 +63,8 @@ class GuardService : AccessibilityService() {
     private var coverReadAt = 0L
     private var unreadableSince: Long? = null
     private var windowsAtRead: List<Any> = emptyList()
+    private var lastPlan: CoverPlan? = null
+    private var lastBounds: Rect? = null
     private var expiredAt = -EXPIRY_NOTICE_MS
 
     private val lookNow = Runnable { look() }
@@ -186,7 +188,7 @@ class GuardService : AccessibilityService() {
             is Step.Returned -> store.recordBlock(step.target, returned = true)
 
             is Step.Act -> {
-                val done = perform(step.move, seen.look.sighting)
+                val done = isStillIn(seen) && perform(step.move, seen.look.sighting)
                 log("${step.move} on ${step.target}: $done")
                 if (step.showCurtain) show(step.target, seen)
                 recheckAfter(Guard.SETTLE_MS + CLOCK_SLACK_MS)
@@ -247,21 +249,29 @@ class GuardService : AccessibilityService() {
         // 막이 떠 있는 동안은 막이 다 가린다. 지금 놓으면 막 위로 올라온다. 걷히기 시작할 때 막이 다시 부른다.
         if (curtain.isShown) return keepWatching()
         coverReadAt = SystemClock.uptimeMillis()
-        val all = windows
-        windowsAtRead = all.others().map(::markOf)
-        val found = all.firstNotNullOfOrNull { window -> planFor(window, blocks)?.let { window to it } }
-        if (found == null && all.isUnreadable()) return keepWhileUnreadable()
+        val found = windows.firstNotNullOfOrNull { window -> planFor(window, blocks)?.let { window.id to it } }
+        // 읽는 사이 창이 겹치거나 잠겼을 수 있다. 놓을 자리는 읽고 난 뒤의 창 목록으로 정한다.
+        val now = windows
+        windowsAtRead = now.others().map(::markOf)
+        if (!isAwake()) return clearCover()
+        if (found == null && now.isUnreadable()) return keepWhileUnreadable(now)
         unreadableSince = null
-        if (found == null) return clearCover()
-        val (window, plan) = found
+        val window = now.find { it.id == found?.first }
+        if (found == null || window == null) return clearCover()
         coveredWindow = window.id
+        lastPlan = found.second
+        lastBounds = boundsOf(window)
+        place(found.second, window, now)
+        keepWatching()
+    }
+
+    private fun place(plan: CoverPlan, window: AccessibilityWindowInfo, all: List<AccessibilityWindowInfo>) {
         val above = all.others().filter { it.layer > window.layer }
             .map { Above(boundsOf(it).toBox(), isApp = it.type == AccessibilityWindowInfo.TYPE_APPLICATION) }
         // 확대하면 읽은 좌표와 창을 놓는 좌표가 어긋난다.
         val visible = if (isMagnified()) null else plan.awayFrom(above)
         if (visible == null) hideCover() else showCover(visible)
         Probe.note { "cover ${plan.block} ${plan.area} -> ${visible?.area}" }
-        keepWatching()
     }
 
     private fun planFor(window: AccessibilityWindowInfo, blocks: Set<Block>): CoverPlan? {
@@ -273,10 +283,12 @@ class GuardService : AccessibilityService() {
 
     private fun List<AccessibilityWindowInfo>.isUnreadable() = any { it.id == coveredWindow && it.root == null }
 
-    /** 못 읽은 것은 떠난 증거가 아니다. 다만 오래 두면 엉뚱한 화면을 가릴 수 있다. */
-    private fun keepWhileUnreadable() {
+    /** 못 읽은 것은 떠난 증거가 아니다. 다만 오래 두면 엉뚱한 화면을 가릴 수 있다. 겹친 창은 못 읽는 동안에도 비켜선다. */
+    private fun keepWhileUnreadable(all: List<AccessibilityWindowInfo>) {
         val since = unreadableSince ?: coverReadAt.also { unreadableSince = it }
-        if (coverReadAt - since >= UNREADABLE_KEEP_MS) hideCover()
+        val window = all.first { it.id == coveredWindow }
+        val plan = lastPlan?.takeIf { cover.isShown && boundsOf(window) == lastBounds && SystemClock.uptimeMillis() - since < UNREADABLE_KEEP_MS }
+        if (plan == null) hideCover() else place(plan, window, all)
         keepWatching()
     }
 
@@ -353,6 +365,9 @@ class GuardService : AccessibilityService() {
     /** 창이 초점을 얻으면 변경 종류 없이 온다. 앱 안에서 화면이 바뀌면 종류(창 제목, 나타남)가 붙는다. */
     private val AccessibilityEvent.isWindowFocused
         get() = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && contentChangeTypes == 0
+
+    /** 읽기가 늦어지는 사이 다른 앱으로 옮겼거나 잠겼을 수 있다. 뒤로 가기는 그때 앞에 있는 앱이 받는다. */
+    private fun isStillIn(seen: Seen) = isAwake() && windows.any { it.id == seen.look.windowId && it.isFocused }
 
     private fun perform(move: Move, sighting: Sighting?): Boolean = when (move) {
         Move.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)

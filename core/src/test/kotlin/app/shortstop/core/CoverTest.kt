@@ -127,10 +127,14 @@ class CoverTest {
         listOf(homeTop, explore, screen(pager, *menu)).forEach { wayOut ->
             plan(homeTop)
             coverer.onStoriesAsked(now)
+            plan(screen())
             now += Coverer.STORIES_WAIT_MS - 1
             assertEquals(cover(FEED, 114, button = true), plan(homeScrolled))
             now += 1
             assertNull(plan(homeScrolled))
+            // 스크롤하는 동안 피드를 잠깐 못 알아봐도 약속이 풀리지 않는다.
+            plan(screen(pager, *menuAtHome))
+            plan(screen())
             now += 60_000
             assertNull(plan(homeScrolled))
             plan(wayOut)
